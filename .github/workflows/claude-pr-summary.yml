@@ -1,0 +1,60 @@
+name: Claude PR summary
+
+# Comments a plain-language summary and risk rating on every pull request, so you can read that
+# first and open the code only where it matters. Needs the repo secret CLAUDE_CODE_OAUTH_TOKEN
+# (created locally with `claude setup-token`).
+
+on:
+  pull_request:
+    types: [opened, synchronize, ready_for_review]
+
+# A newer push to the same PR cancels the older run.
+concurrency:
+  group: claude-summary-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  summary:
+    # Drafts are skipped until they're marked ready for review.
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # The workflow's own token, so the Claude GitHub App isn't needed.
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          claude_args: |
+            --model claude-sonnet-5-5
+            --allowedTools "Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*),Read,Grep,Glob"
+          prompt: |
+            You are reviewing pull request #${{ github.event.pull_request.number }} in ${{ github.repository }}.
+            Read the repo's todo/README.md rules first, then read the diff with `gh pr diff`.
+            Open files for context when the diff alone isn't enough. Do not modify any files.
+
+            Write ONE comment on the pull request, in this order:
+
+            1. **Summary**: 2-4 sentences on what this change does and why, for someone who
+               hasn't read the code.
+            2. **Risk: Low, Medium or High**, with one line of reasoning. Rules:
+               - Never Low if it touches auth, the database code, `packages/contracts`, secrets,
+                 `.github/`, Dockerfiles, deployment config, or dependencies/lockfiles.
+               - Low is only for isolated UI, copy, styling or docs changes.
+               - High if a mistake could leak data, break login, change stored data, or cost money.
+            3. **Files**: a table with one row per changed file or group of related files: what
+               changed, in plain words.
+            4. **Dependencies**: added, removed or updated packages, or "none".
+            5. **Look at first**: the 1-5 places a human should read the actual code, with
+               file:line, and why.
+            6. **Possible bugs**: only concrete problems you can point to, or "none found".
+
+            Post it with
+            `gh pr comment ${{ github.event.pull_request.number }} --edit-last --create-if-none --body "<text>"`
+            so a new push updates the same comment instead of adding another. Keep it short and concrete.

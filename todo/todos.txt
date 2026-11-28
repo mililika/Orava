@@ -1,0 +1,3 @@
+I added the secret, commit and push the CI branch
+
+1. Greptile allows a free tier, I could also try that

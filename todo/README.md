@@ -26,8 +26,6 @@ reading the rest of the plan first. Read this file first, then the section you a
   them. The only thing left from that analysis is `mobile/src/data/benchmarks.json`
   (aggregate statistics: score anchors, peer shares, seasonality). The app needs it, so it stays
   as **static data**. It can no longer be regenerated, and doesn't need to be.
-- `mobile/rate-limits.json` was never committed, so `main` didn't typecheck. It's restored as a
-  placeholder (`{ "demo": 200 }`) and deleted for good in section 06.
 - No tests and no CI. `tsc --noEmit` and `expo lint` pass.
 
 ## Target
@@ -162,3 +160,4 @@ Deployment comes last.
 - 2026-11-21 · 04 · First built with our own auth (bcrypt, sessions table, httpOnly cookie, Origin check, login throttling); replaced the same day by **Supabase Auth**: supabase-js sign-in in the web app, the API verifies access tokens (JWKS) and links users by `auth_user_id`. `GET /api/account` pulled forward from 05. On `post-hackathon-improvements` (no PR).
 - 2026-11-24 · 05 · `POST /api/transactions` and `DELETE /api/transactions/:id` (soft delete, 500 added per user, server-chosen date and type); the web app saves adds and deletes through the API with optimistic updates and undo on failure. On `post-hackathon-improvements` (no PR).
 - 2026-11-24 · 06 · AI moved to the server: `AiModule` (Gemini over REST, 3.8 Flash with 3.5 Flash Lite fallback on 429/503), cached month overviews, chat streamed as SSE, per-user hourly and global daily limits; the web app calls `/api/ai/*` and holds no key or prompt. On `post-hackathon-improvements` (no PR).
+- 2026-11-28 · 07 · GitHub Actions CI (`.github/workflows/ci.yml`): format, lint, typecheck, build, guard script, Docker build. On branch `phi/07-ci`.

@@ -68,6 +68,12 @@ without the owner saying so for that step.
 
 ### Vercel
 
+- [ ] **Check SSE streaming once deployed.** SSE (Server-Sent Events) is an HTTP response that
+      stays open while the server sends pieces over time; Ask Orava uses it to stream answers
+      word by word. Open the deployed app, ask Orava something and confirm the answer appears
+      gradually, not all at once at the end. If Vercel's rewrite buffers it, use the fallback in
+      Decisions: `api.<domain>` straight to Cloud Run, with `WEB_ORIGIN` allowing the app (CORS).
+
 - [ ] Import the GitHub repo. **Root Directory `apps/web`**, so Vercel builds and serves only the
       web app; server code is never built or deployed there. Make sure npm workspaces install from
       the repo root (Vercel detects monorepos; check its current docs).
