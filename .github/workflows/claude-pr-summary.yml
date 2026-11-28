@@ -15,11 +15,14 @@ concurrency:
 
 jobs:
   summary:
-    # Runs only for non-draft PRs that the repo owner opened from a branch in this repo, so nobody
-    # else can spend the owner's Claude usage. (Fork PRs don't get the secret anyway.)
+    # Runs only for non-draft PRs that the account `mililika` opened from a branch in this repo, and
+    # only for runs that account triggered. It names the account, not the repo owner, so changing
+    # the repo's owner or adding collaborators never lets anyone else spend this Claude usage.
+    # (Fork PRs don't get the secret anyway.)
     if: >-
       github.event.pull_request.draft == false &&
-      github.event.pull_request.user.login == github.repository_owner &&
+      github.event.pull_request.user.login == 'mililika' &&
+      github.actor == 'mililika' &&
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 15
