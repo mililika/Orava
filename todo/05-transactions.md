@@ -76,6 +76,12 @@ Transaction ids go to the client as strings (as now), so `@orava/core` doesn't c
 
 <!-- Anything that turned out different from this plan. -->
 
+- **2026-11-28: deleting is local only (security review of PR #8).** The demo logins are shared,
+  so one visitor could wipe `demo_solid` for everyone. `DELETE /api/transactions/:id`,
+  `softDelete` and `TransactionIdParam` are removed; the web app hides a deleted row until a
+  reload and sends nothing. The `deleted_at` column and the `deleted_at is null` filters stay, so
+  rows deleted before this stay hidden (reset SQL in `08-deployment.md`). Adding still saves.
+
 - **`GET /api/account` already exists (section 04):** `AccountResponse` in `contracts/account.ts`,
   `AccountController` in `apps/server/src/transactions/`, `getAccount()` in the web app's
   `lib/api.ts`, called after login and on reload. There's no `demoAccount()` call or TODO left to

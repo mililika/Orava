@@ -84,19 +84,6 @@ export class TransactionsRepository {
   }
 
   /**
-   * Marks one of the user's transactions deleted. False if there's no such transaction, it's
-   * another user's, or it's already deleted.
-   */
-  async softDelete(userId: string, id: number): Promise<boolean> {
-    const rows = await this.db
-      .update(transactions)
-      .set({ deletedAt: sql`now()` })
-      .where(and(eq(transactions.id, id), eq(transactions.userId, userId), notDeleted))
-      .returning({ id: transactions.id });
-    return rows.length > 0;
-  }
-
-  /**
    * The date of the user's newest seed transaction (deleted ones included, so deleting it doesn't
    * move "today"). Undefined for a user without seed data.
    */

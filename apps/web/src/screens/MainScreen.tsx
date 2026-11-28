@@ -1,7 +1,9 @@
 // Everything after sign-in: Home (with Orava's section), New transaction (the + in the transactions list) and Money health.
-// Holds the account's transactions. Adding and deleting show right away, are saved through the
-// API, and are undone if the server says no. Orava's card on Home is Gemini's read of the month
-// (orava/overview.ts), asked again whenever the transactions change.
+// Holds the account's transactions. Adding shows right away, is saved through the API, and is
+// undone if the server says no. Deleting only hides the row in this browser until a reload: the
+// demo logins are shared, so one visitor must not be able to wipe the data for everyone. Orava's
+// card on Home is Gemini's read of the month (orava/overview.ts), asked again whenever the
+// transactions change.
 
 import { useCallback, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -12,7 +14,7 @@ import { type Account, buildHealth, monthRange, type Transaction, typeFor } from
 import { AppHeader, BottomNav } from '../components/AppChrome';
 import { LimitModal } from '../components/LimitModal';
 import { useToast } from '../components/Toast';
-import { ApiError, createTransaction, deleteTransaction } from '../lib/api';
+import { ApiError, createTransaction } from '../lib/api';
 import { useOverview } from '../orava/overview';
 import { colors, eur } from '../theme';
 import { AddTransactionScreen } from './AddTransactionScreen';
@@ -85,19 +87,13 @@ export function MainScreen({ account, onLogout }: { account: Account; onLogout: 
     }
   };
 
-  const remove = async (t: Transaction) => {
-    // Its id only exists once the server has saved it.
+  // Local only (see the top of this file): nothing is sent to the server, so the row is back after
+  // a reload.
+  const remove = (t: Transaction) => {
+    // Wait for the save, or the server's copy would replace the hidden row when it answers.
     if (isTemp(t)) return show('Still saving. Try again in a moment.');
     setTxs((prev) => prev.filter((x) => x.id !== t.id));
-    show(`Deleted: ${label(t)}`);
-    try {
-      await deleteTransaction(t.id);
-    } catch (e) {
-      // Already gone on the server (deleted in another tab): the list is right as it is.
-      if (e instanceof ApiError && e.code === 'not_found') return;
-      setTxs((prev) => [...prev, t].sort(newestFirst));
-      show(`Not deleted: ${errorMessage(e)}`);
-    }
+    show(`Hidden until you reload: ${label(t)}`);
   };
 
   const openHealth = useCallback(() => setScreen('health'), []);

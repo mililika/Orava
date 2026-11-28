@@ -11,7 +11,11 @@ import { colors, radius } from '../theme';
 /** "5 min" until `at` (at least "1 min"). */
 const minutesUntil = (at: number) => `${Math.max(1, Math.ceil((at - Date.now()) / 60000))} min`;
 
-const CONTACT = 'mykhailokazymyr@gmail.com';
+/**
+ * Who to email about the limit, from EXPO_PUBLIC_CONTACT_EMAIL (so no personal address lives in
+ * the repo). It's in the bundle, so it's public. Unset: the modal leaves the line out.
+ */
+const CONTACT = process.env.EXPO_PUBLIC_CONTACT_EMAIL?.trim() || undefined;
 
 export function LimitModal() {
   const [hit, setHit] = useState<AiLimitHit | null>(null);
@@ -30,19 +34,21 @@ export function LimitModal() {
           {hit ? (
             <Text style={s.when}>Orava can answer again in {minutesUntil(hit.retryAt)}.</Text>
           ) : null}
-          <Text style={s.body}>
-            If this blocks your review, email{' '}
-            <Text
-              style={s.link}
-              role="link"
-              onPress={() =>
-                Linking.openURL(`mailto:${CONTACT}?subject=${encodeURIComponent('Orava limit')}`)
-              }
-            >
-              {CONTACT}
+          {CONTACT ? (
+            <Text style={s.body}>
+              If this blocks your review, email{' '}
+              <Text
+                style={s.link}
+                role="link"
+                onPress={() =>
+                  Linking.openURL(`mailto:${CONTACT}?subject=${encodeURIComponent('Orava limit')}`)
+                }
+              >
+                {CONTACT}
+              </Text>
+              . We&apos;ll answer quickly and extend your limit.
             </Text>
-            . We&apos;ll answer quickly and extend your limit.
-          </Text>
+          ) : null}
           <Pressable
             onPress={() => setHit(null)}
             role="button"

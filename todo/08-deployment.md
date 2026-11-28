@@ -77,20 +77,23 @@ without the owner saying so for that step.
 - [ ] Import the GitHub repo. **Root Directory `apps/web`**, so Vercel builds and serves only the
       web app; server code is never built or deployed there. Make sure npm workspaces install from
       the repo root (Vercel detects monorepos; check its current docs).
-- [ ] Build command: an `apps/web` `build` script that first builds the shared packages (they're
-      consumed from `dist/`, see section 01), then exports the web app, e.g.
-      `npm run build -w @orava/core -w @orava/contracts && npx expo export --platform web`.
+- [ ] Build command: build the shared packages first (they're consumed from `dist/`, see section
+      01), then `npm run build:checked -w @orava/web`, which exports the web app and runs the
+      leak guard (`scripts/check-guards.mjs`) on the bundle built with the real Vercel env, e.g.
+      `npm run build -w @orava/core -w @orava/contracts && npm run build:checked -w @orava/web`.
       Output directory `dist`.
 - [ ] Ignored Build Step (Vercel project settings): skip the deploy when a commit didn't touch the
       web app, e.g. `git diff --quiet HEAD^ HEAD -- . ../../packages ../../package-lock.json`
       (exit code 0 = skip). Check Vercel's current docs for the exact semantics.
-- [ ] `apps/web/vercel.json`: the `/api/:path*` rewrite to Cloud Run.
+- [ ] `apps/web/vercel.json`: add the `/api/:path*` rewrite to Cloud Run (the security headers
+      are already there). If the API is ever called cross-origin, add its URL to `connect-src`.
 - [ ] Env var `EXPO_PUBLIC_API_URL` = empty, for Production and Preview.
 - [ ] Preview deployments: decide whether PR previews talk to the production API (simple) or a
       separate staging service (safer). Default: production API, since previews only read and
       write the data of whoever is logged in.
 - [ ] Set `SUPABASE_URL` on Cloud Run (plain env var, not a secret), and
-      `EXPO_PUBLIC_SUPABASE_URL` + `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in Vercel.
+      `EXPO_PUBLIC_SUPABASE_URL` + `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in Vercel (and
+      `EXPO_PUBLIC_CONTACT_EMAIL` if the AI-limit popup should show a contact address).
 - [ ] Supabase Auth → URL Configuration: set the Site URL to the production Vercel URL.
 - [ ] Set `WEB_ORIGIN` on Cloud Run to the production Vercel URL (plus the custom domain if any).
 

@@ -1,7 +1,13 @@
 // Guards that keep the old key leak and direct database access from coming back (todo/07-ci.md).
-// Run after `npm run build -w @orava/web` (the web build must exist in apps/web/dist).
+// Run after `npm run build -w @orava/web` (the web build must exist in apps/web/dist). CI runs it
+// on a build without the real env; the Vercel build runs it too (`npm run build:checked` in
+// apps/web), where the production EXPO_PUBLIC_ values are bundled.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+// Paths are relative to the repo root, wherever this is run from.
+process.chdir(join(dirname(fileURLToPath(import.meta.url)), '..'));
 
 const failures = [];
 
@@ -36,6 +42,16 @@ for (const file of walk(join('apps', 'web')).filter((f) => /\.(ts|tsx|js|jsx)$/.
 }
 
 // 3. The exported web bundle must not contain server secrets or endpoints.
+/** Every JWT-shaped string in `text` whose payload says `"role": "service_role"`. */
+const serviceRoleJwts = (text) =>
+  [...text.matchAll(/eyJ[\w-]+\.(eyJ[\w-]+)\.[\w-]+/g)].filter(([, payload]) => {
+    try {
+      return JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')).role === 'service_role';
+    } catch {
+      return false;
+    }
+  });
+
 const dist = join('apps', 'web', 'dist');
 if (!existsSync(dist)) {
   failures.push('apps/web/dist is missing: build the web app first');
@@ -49,6 +65,8 @@ if (!existsSync(dist)) {
     'DATABASE_URL',
     'service_role',
     /sb_secret_[A-Za-z0-9_-]{16,}/,
+    // A Google API key (the Gemini key that leaked in the hackathon build).
+    /AIza[0-9A-Za-z_-]{35}/,
   ];
   for (const file of walk(dist).filter((f) => /\.(js|html|json|map)$/.test(f))) {
     const text = readFileSync(file, 'utf8');
@@ -56,6 +74,8 @@ if (!existsSync(dist)) {
       const found = typeof needle === 'string' ? text.includes(needle) : needle.test(text);
       if (found) failures.push(`${file} contains "${needle}"`);
     }
+    // A legacy Supabase service_role key is a JWT: "service_role" is only in its base64 payload.
+    if (serviceRoleJwts(text).length) failures.push(`${file} contains a service_role JWT`);
   }
 }
 

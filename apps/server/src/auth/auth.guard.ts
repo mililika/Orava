@@ -18,6 +18,9 @@ import { TokenVerifier } from './token-verifier.js';
  *
  * The token travels in a header, not a cookie, so the browser never attaches it to a request
  * another site makes: no CSRF check is needed.
+ *
+ * Besides the signature (TokenVerifier), the token's session must still exist in Supabase Auth,
+ * so signing out ends API access at once, not when the token expires.
  */
 @Injectable()
 export class AuthGuard implements CanActivate {
@@ -36,19 +39,23 @@ export class AuthGuard implements CanActivate {
 
     const req = ctx.switchToHttp().getRequest<Request>();
     const [scheme, token] = req.get('authorization')?.split(' ') ?? [];
-    const authUserId = scheme === 'Bearer' && token ? await this.tokens.userIdOf(token) : undefined;
-    if (!authUserId) throw new UnauthorizedException('Please sign in again.');
+    const claims = scheme === 'Bearer' && token ? await this.tokens.verify(token) : undefined;
+    if (!claims) throw signInAgain();
 
-    const user = await this.users.findByAuthUserId(authUserId);
-    if (!user) {
+    const found = await this.users.findByAuthSession(claims.authUserId, claims.sessionId);
+    if (!found) {
       // A real Supabase login that the owner hasn't linked to a row in `users` yet.
       throw new UnauthorizedException({
         code: 'account_not_linked',
         message: "This login isn't set up for Orava yet.",
       });
     }
+    // A valid signature, but the session was signed out (or ended) since the token was issued.
+    if (!found.sessionLive) throw signInAgain();
 
-    (req as AuthedRequest).user = user;
+    (req as AuthedRequest).user = found.user;
     return true;
   }
 }
+
+const signInAgain = () => new UnauthorizedException('Please sign in again.');

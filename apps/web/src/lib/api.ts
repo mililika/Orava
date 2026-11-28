@@ -23,9 +23,6 @@ import { accessToken, signOut } from './auth';
 /** Any zod schema from @orava/contracts (zod itself isn't a dependency of the web app). */
 type Schema<T> = { parse(data: unknown): T };
 
-/** For 204 responses, which have no body to check. */
-const NO_CONTENT: Schema<void> = { parse: () => undefined };
-
 // Empty in production: the API is on the same origin, behind Vercel's /api rewrite.
 const BASE = process.env.EXPO_PUBLIC_API_URL ?? (__DEV__ ? 'http://localhost:8080' : '');
 
@@ -58,12 +55,7 @@ export const isExpectedAiError = (e: unknown) =>
   e instanceof ApiError && (e.code === 'ai_unavailable' || e.code === 'ai_limit');
 
 /** Sends a request with the access token; returns the response once it's OK, else throws ApiError. */
-async function send(
-  method: 'GET' | 'POST' | 'DELETE',
-  path: string,
-  body?: unknown,
-  signal?: AbortSignal,
-) {
+async function send(method: 'GET' | 'POST', path: string, body?: unknown, signal?: AbortSignal) {
   const token = await accessToken();
   let res: Awaited<ReturnType<typeof fetch>>;
   try {
@@ -97,13 +89,12 @@ async function send(
 }
 
 async function request<T>(
-  method: 'GET' | 'POST' | 'DELETE',
+  method: 'GET' | 'POST',
   path: string,
   schema: Schema<T>,
   body?: unknown,
 ): Promise<T> {
   const res = await send(method, path, body);
-  if (res.status === 204) return undefined as T;
   const json: unknown = await res.json();
   // In development, a server/client mismatch fails loudly here instead of somewhere in the UI.
   return __DEV__ ? schema.parse(json) : (json as T);
@@ -119,11 +110,6 @@ export function createTransaction(
   body: CreateTransactionRequest,
 ): Promise<CreateTransactionResponse> {
   return request('POST', '/transactions', CreateTransactionResponse, body);
-}
-
-/** Deletes one of the user's transactions. 404 if it isn't theirs. */
-export function deleteTransaction(id: string): Promise<void> {
-  return request('DELETE', `/transactions/${encodeURIComponent(id)}`, NO_CONTENT);
 }
 
 /** Orava's read of a month (Gemini, cached on the server until the month's data changes). */

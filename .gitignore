@@ -9,3 +9,6 @@ dist/
 
 # Personal notes
 todo/todos.txt
+
+# Open issues and later ideas: private notes, not committed
+todo/open-issues/

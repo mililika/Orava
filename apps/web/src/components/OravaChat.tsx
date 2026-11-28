@@ -71,14 +71,16 @@ function BlockedBadge({ label }: { label: string }) {
 }
 
 /** The conversation as the server takes it: the newest messages, each cut to the allowed length. */
-const toMessages = (msgs: Msg[]): ChatMessage[] =>
-  msgs
-    .filter((m) => m.text.trim())
-    .slice(-MAX_CHAT_MESSAGES)
-    .map((m) => ({
-      role: m.from === 'me' ? 'user' : 'model',
-      text: m.text.slice(0, MAX_CHAT_MESSAGE_LENGTH),
-    }));
+const toMessages = (msgs: Msg[]): ChatMessage[] => {
+  const recent = msgs.filter((m) => m.text.trim()).slice(-MAX_CHAT_MESSAGES);
+  // Cutting to the newest messages can leave one of Orava's replies first; a conversation sent to
+  // Gemini starts with the user.
+  const first = recent.findIndex((m) => m.from === 'me');
+  return recent.slice(Math.max(0, first)).map((m) => ({
+    role: m.from === 'me' ? 'user' : 'model',
+    text: m.text.slice(0, MAX_CHAT_MESSAGE_LENGTH),
+  }));
+};
 
 export function OravaChat({
   month,

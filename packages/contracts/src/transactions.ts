@@ -1,5 +1,5 @@
-// Transactions as the API sends them, and the bodies for adding (`POST /api/transactions`) and
-// deleting (`DELETE /api/transactions/:id`) one.
+// Transactions as the API sends them, and the body for adding one (`POST /api/transactions`).
+// There's no delete endpoint: deleting is local to the browser (the demo logins are shared).
 
 import { CATEGORIES, CATEGORY_LIST } from '@orava/core';
 import { z } from 'zod';
@@ -59,21 +59,8 @@ export const CreateTransactionRequest = z
 export type CreateTransactionRequest = z.infer<typeof CreateTransactionRequest>;
 
 /**
- * `POST /api/transactions` → 201: the saved transaction. `DELETE /api/transactions/:id` → 204, or
- * 404 if it isn't the user's. Neither sends the balance: it's the opening balance + the listed
- * transactions, which the client already has.
+ * `POST /api/transactions` → 201: the saved transaction. No balance: it's the opening balance +
+ * the listed transactions, which the client already has.
  */
 export const CreateTransactionResponse = z.object({ tx: TransactionDto });
 export type CreateTransactionResponse = z.infer<typeof CreateTransactionResponse>;
-
-/**
- * The `:id` route param: a transaction id as the API sends it, a positive integer as a string,
- * small enough to be an exact JS number.
- */
-export const TransactionIdParam = z.object({
-  id: z
-    .string()
-    .regex(/^[1-9]\d{0,14}$/, 'Expected a transaction id')
-    .transform(Number),
-});
-export type TransactionIdParam = z.infer<typeof TransactionIdParam>;

@@ -31,7 +31,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck": "tsc --noEmit",
-    "build": "expo export --platform web"
+    "build": "expo export --platform web",
+    "build:checked": "expo export --platform web && node ../../scripts/check-guards.mjs"
   },
   "private": true
 }

@@ -10,6 +10,7 @@ import {
   index,
   integer,
   numeric,
+  pgSchema,
   pgTable,
   text,
   timestamp,
@@ -73,3 +74,14 @@ export const transactions = pgTable(
     check('transactions_source_check', sql`${t.source} in ('seed', 'user')`),
   ],
 );
+
+/**
+ * Supabase Auth's own sessions table (`auth.sessions`), not one of ours: only read, to check that
+ * an access token's session hasn't been signed out (AuthGuard). Only the columns we read.
+ */
+export const authSessions = pgSchema('auth').table('sessions', {
+  id: uuid('id').primaryKey(),
+  userId: uuid('user_id').notNull(),
+  /** When a time-boxed session ends; null = no fixed end. */
+  notAfter: timestamp('not_after', { withTimezone: true }),
+});

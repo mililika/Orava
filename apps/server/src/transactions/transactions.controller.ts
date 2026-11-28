@@ -1,19 +1,5 @@
-import {
-  Body,
-  ConflictException,
-  Controller,
-  Delete,
-  HttpCode,
-  HttpStatus,
-  NotFoundException,
-  Param,
-  Post,
-} from '@nestjs/common';
-import {
-  CreateTransactionRequest,
-  type CreateTransactionResponse,
-  TransactionIdParam,
-} from '@orava/contracts';
+import { Body, ConflictException, Controller, HttpCode, HttpStatus, Post } from '@nestjs/common';
+import { CreateTransactionRequest, type CreateTransactionResponse } from '@orava/contracts';
 import { typeFor } from '@orava/core';
 
 import { CurrentUser } from '../auth/decorators.js';
@@ -25,6 +11,10 @@ import { TodayService } from './today.service.js';
 /** Most transactions one user may add in the app, so one account can't fill the database. */
 const MAX_USER_TRANSACTIONS = 500;
 
+/**
+ * Adding only. There's no delete: the demo logins are shared, so deleting is local to the browser
+ * (apps/web MainScreen) and never reaches the database.
+ */
 @Controller('transactions')
 export class TransactionsController {
   constructor(
@@ -56,17 +46,5 @@ export class TransactionsController {
       );
     }
     return { tx };
-  }
-
-  /** Soft-deletes one of the user's transactions. 404 for anyone else's. */
-  @Delete(':id')
-  @HttpCode(HttpStatus.NO_CONTENT)
-  async remove(
-    @CurrentUser() user: User,
-    @Param(new ZodValidationPipe(TransactionIdParam)) { id }: TransactionIdParam,
-  ): Promise<void> {
-    if (!(await this.transactions.softDelete(user.id, id))) {
-      throw new NotFoundException('That transaction doesn’t exist.');
-    }
   }
 }

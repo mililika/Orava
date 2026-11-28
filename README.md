@@ -110,7 +110,7 @@ apps/
       common/                   ZodValidationPipe, the ApiErrorBody exception filter
       health/                   GET /api/health (checks the database)
       db/                       Drizzle schema, connection pool, repositories
-      transactions/             the account, adding and deleting transactions
+      transactions/             the account and adding transactions (deleting is browser-only)
       ai/                       ← Gemini: coach prompt, month overviews, the chat (SSE), limits
     Dockerfile                  multi-stage image, built from the repo root
 packages/
