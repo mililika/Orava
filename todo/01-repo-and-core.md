@@ -42,8 +42,6 @@ at them:
   `orava/score.ts` (line 1, `db/benchmarks.sql`), `lib/api.ts` (line 2, `db/auth.sql`; that
   file is rewritten in section 04 anyway). Point them at `benchmarks.json` or just drop the
   reference.
-- [x] Leave `mobile/rate-limits.json` as it is. It's a placeholder so the app compiles, and
-  section 06 deletes it together with `rateLimit.ts`.
 - [x] Make sure no `.DS_Store` or `.idea/` files are tracked (`git ls-files | grep -E 'DS_Store|\.idea'`).
   They're already ignored at the root.
 
@@ -175,6 +173,5 @@ for its own endpoints **before** writing the endpoint.
 - **Demo data removed in this section (owner's call), not in 04–05.** `data/demoAccount.ts` and the
   "Continue with demo data" button are deleted. Until section 04 wires login to the server, the app
   opens to the sign-in screen and can't sign anyone in, so the acceptance criterion about
-  "Continue with demo data" no longer applies. The only hardcoded value left is
-  `apps/web/rate-limits.json` (placeholder so the app compiles; section 06 deletes it).
+  "Continue with demo data" no longer applies.
 - `.claude/launch.json` (not tracked) now runs `npm run web` from the root.

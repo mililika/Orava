@@ -17,7 +17,9 @@
     "docker:server": "docker build -f apps/server/Dockerfile -t orava-server . && docker run --rm --env-file apps/server/.env -p 8080:8080 orava-server",
     "lint": "npm run lint --workspaces --if-present",
     "typecheck": "npm run build:packages && npm run typecheck --workspaces --if-present",
-    "format": "npm run format --workspaces --if-present"
+    "format": "npm run format --workspaces --if-present",
+    "format:check": "npm run format:check --workspaces --if-present",
+    "check:guards": "node scripts/check-guards.mjs"
   },
   "devDependencies": {
     "concurrently": "10.0.7"
