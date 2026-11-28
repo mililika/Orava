@@ -3,3 +3,12 @@ node_modules/
 .DS_Store
 .idea/
 /.claude/
+
+# Build output of the shared packages (and any other workspace)
+dist/
+
+# Personal notes
+todo/todos.txt
+
+# Open issues and later ideas: private notes, not committed
+todo/open-issues/
