@@ -1,5 +1,0 @@
-I added the secret, commit and push the CI branch
-
-1. Greptile allows a free tier, I could also try that
-2. Make AI request only on current month
-3. Update the AI UI better charts in the Orava chat

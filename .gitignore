@@ -6,3 +6,6 @@ node_modules/
 
 # Build output of the shared packages (and any other workspace)
 dist/
+
+# Personal notes
+todo/todos.txt
