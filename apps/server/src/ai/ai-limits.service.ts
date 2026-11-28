@@ -10,7 +10,7 @@ const DAY = 24 * HOUR;
 /**
  * How many Gemini requests are allowed: per user per rolling hour (`users.ai_hourly_limit`, else
  * AI_HOURLY_LIMIT) and across all users per UTC day (AI_DAILY_LIMIT). Counted in this server's
- * memory, so each instance counts on its own and a restart starts again (see todo/09-later.md).
+ * memory, so each instance counts on its own and a restart starts again (see the private notes in todo/open-issues).
  */
 @Injectable()
 export class AiLimitsService {

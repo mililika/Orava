@@ -91,7 +91,7 @@ runs with `npm run web` as before. There's no local database.
 ## Open questions for the owner
 
 1. **Domain:** is there a custom domain? Not required, since the Vercel rewrite works without one.
-2. **Sign-up later?** If yes, see `09-later.md`.
+2. **Sign-up later?** If yes, see the private notes in `todo/open-issues/09-later.md`.
 
 ## Order
 
@@ -111,7 +111,7 @@ Deployment comes last.
 | 06 | [06-ai.md](06-ai.md) | Overview and chat on the server, rate limits, client switched over |
 | 07 | [07-ci.md](07-ci.md) | GitHub Actions: format, lint, typecheck, build, leak guards |
 | 08 | [08-deployment.md](08-deployment.md) | Cloud Run, Vercel, CI deploys (database already exists) |
-| 09 | [09-later.md](09-later.md) | Nice-to-haves, not scheduled |
+| 09 | `todo/open-issues/09-later.md` | Nice-to-haves, not scheduled. Private notes, not in git |
 
 ## Rules for whoever implements a section
 
