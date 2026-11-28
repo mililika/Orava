@@ -9,10 +9,11 @@ on:
   pull_request:
     types: [opened, synchronize, ready_for_review]
 
-# One summary at a time per PR; a push that arrives meanwhile waits instead of cancelling it.
+# A newer push cancels the summary still running for the same PR. The comment records which commit
+# it reviewed, so the next one covers everything since then, even if an earlier run was cancelled.
 concurrency:
   group: claude-summary-${{ github.event.pull_request.number }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   summary:
@@ -53,13 +54,17 @@ jobs:
             Read earlier comments with `gh pr view ${{ github.event.pull_request.number }} --comments` so you
             don't repeat yourself and can refer to what you said before.
 
-            - If the event is "opened" or "ready_for_review" (or the "before" value is empty or not a
-              commit you can find), review the whole PR with `gh pr diff`. Title the comment
-              "Summary of the pull request".
-            - If the event is "synchronize", review only what this push added:
-              `git diff <before> <after>` and `git log <before>..<after>`. Title the comment
-              "Update: <short sha of the new head>". Say what changed, whether it answers anything from
-              your earlier comments, and whether the overall risk of the PR changed.
+            Find the base to compare against: the most recent comment by github-actions that contains a
+            line "Reviewed head: <sha>". That sha is the last commit that was summarized. A run that was
+            cancelled by a newer push leaves no comment, so this keeps its changes from being skipped.
+
+            - If there is no such comment and the event is "opened" or "ready_for_review", review the
+              whole PR with `gh pr diff`. Title the comment "Summary of the pull request".
+            - Otherwise review only what is new: `git diff <base> <head now>` and
+              `git log <base>..<head now>`, where <base> is the sha from that line (or the "before"
+              value if no comment has the line, or `gh pr diff` if neither is a commit you can find).
+              Title the comment "Update: <short sha of the new head>". Say what changed, whether it
+              answers anything from your earlier comments, and whether the overall risk of the PR changed.
 
             Open files for context when the diff alone isn't enough.
 
@@ -78,6 +83,8 @@ jobs:
             5. **Look at first**: the 1-5 places a human should read the actual code, with
                file:line, and why.
             6. **Possible bugs**: only concrete problems you can point to, or "none found".
+
+            End the comment with the line "Reviewed head: <full sha of the head now>".
 
             Post it with `gh pr comment ${{ github.event.pull_request.number }} --body "<text>"`.
             Always add a NEW comment; never edit or replace an earlier one. Keep it short and concrete.
