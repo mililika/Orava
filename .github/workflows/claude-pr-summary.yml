@@ -1,17 +1,18 @@
 name: Claude PR summary
 
-# Comments a plain-language summary and risk rating on every pull request, so you can read that
-# first and open the code only where it matters. Needs the repo secret CLAUDE_CODE_OAUTH_TOKEN
+# Comments a plain-language summary and risk rating when a pull request is opened, and a new
+# comment for every push after that (what that push changed), so the PR reads like a discussion
+# and you can read that first and open the code only where it matters. Needs the repo secret CLAUDE_CODE_OAUTH_TOKEN
 # (created locally with `claude setup-token`).
 
 on:
   pull_request:
     types: [opened, synchronize, ready_for_review]
 
-# A newer push to the same PR cancels the older run.
+# One summary at a time per PR; a push that arrives meanwhile waits instead of cancelling it.
 concurrency:
   group: claude-summary-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   summary:
@@ -32,7 +33,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 1
+          # Full history, so Claude can diff the previous head of the PR against the new one.
+          fetch-depth: 0
       - uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -40,17 +42,32 @@ jobs:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           claude_args: |
             --model claude-sonnet-5-5
-            --allowedTools "Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*),Read,Grep,Glob"
+            --allowedTools "Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Read,Grep,Glob"
           prompt: |
             You are reviewing pull request #${{ github.event.pull_request.number }} in ${{ github.repository }}.
-            Read the repo's todo/README.md rules first, then read the diff with `gh pr diff`.
-            Open files for context when the diff alone isn't enough. Do not modify any files.
+            Read the repo's todo/README.md rules first. Do not modify any files.
 
-            Write ONE comment on the pull request, in this order:
+            This run was started by the event "${{ github.event.action }}".
+            Head before this push: "${{ github.event.before }}". Head now: "${{ github.event.after }}".
 
-            1. **Summary**: 2-4 sentences on what this change does and why, for someone who
-               hasn't read the code.
-            2. **Risk: Low, Medium or High**, with one line of reasoning. Rules:
+            Read earlier comments with `gh pr view ${{ github.event.pull_request.number }} --comments` so you
+            don't repeat yourself and can refer to what you said before.
+
+            - If the event is "opened" or "ready_for_review" (or the "before" value is empty or not a
+              commit you can find), review the whole PR with `gh pr diff`. Title the comment
+              "Summary of the pull request".
+            - If the event is "synchronize", review only what this push added:
+              `git diff <before> <after>` and `git log <before>..<after>`. Title the comment
+              "Update: <short sha of the new head>". Say what changed, whether it answers anything from
+              your earlier comments, and whether the overall risk of the PR changed.
+
+            Open files for context when the diff alone isn't enough.
+
+            Write ONE new comment, in this order:
+
+            1. **Summary**: 2-4 sentences on what changed and why, for someone who hasn't read the code.
+            2. **Risk: Low, Medium or High**, with one line of reasoning (for an update: the risk of
+               this push, and the overall PR risk if it changed). Rules:
                - Never Low if it touches auth, the database code, `packages/contracts`, secrets,
                  `.github/`, Dockerfiles, deployment config, or dependencies/lockfiles.
                - Low is only for isolated UI, copy, styling or docs changes.
@@ -62,6 +79,5 @@ jobs:
                file:line, and why.
             6. **Possible bugs**: only concrete problems you can point to, or "none found".
 
-            Post it with
-            `gh pr comment ${{ github.event.pull_request.number }} --edit-last --create-if-none --body "<text>"`
-            so a new push updates the same comment instead of adding another. Keep it short and concrete.
+            Post it with `gh pr comment ${{ github.event.pull_request.number }} --body "<text>"`.
+            Always add a NEW comment; never edit or replace an earlier one. Keep it short and concrete.
