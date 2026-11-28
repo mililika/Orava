@@ -91,7 +91,7 @@ export function LoginScreen({ onLoggedIn }: { onLoggedIn: (a: Account) => void }
 }
 
 const s = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.mint, justifyContent: 'center', padding: 16 },
+  screen: { flex: 1, backgroundColor: colors.mint, justifyContent: 'center', padding: 24 },
   card: { backgroundColor: colors.card, borderRadius: radius.card, padding: 20 },
   title: { fontSize: 28, fontWeight: '800', color: colors.green },
   sub: { fontSize: 14, color: colors.ink2, marginBottom: 18 },
