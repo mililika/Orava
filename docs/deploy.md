@@ -173,11 +173,11 @@ Rollback works for the last 5 images of each environment (older ones are cleaned
 One Vercel project, `orava`, built from `apps/web`. Vercel deploys it itself from GitHub (its own
 GitHub app), separately from the API workflow above.
 
-| Branch        | Vercel deployment | URL                                           | `/api` goes to      |
-| ------------- | ----------------- | --------------------------------------------- | ------------------- |
-| `main`        | Production        | `https://orava.vercel.app`                    | `orava-api`         |
-| `staging`     | Preview           | `https://orava-git-staging-<team>.vercel.app` | `orava-api-staging` |
-| any PR branch | Preview           | shown on the PR                               | `orava-api-staging` |
+| Branch        | Vercel deployment | URL                                                       | `/api` goes to      |
+| ------------- | ----------------- | --------------------------------------------------------- | ------------------- |
+| `main`        | Production        | `https://orava.vercel.app`                                | `orava-api`         |
+| `staging`     | Preview           | `https://orava-git-staging-mililikas-projects.vercel.app` | `orava-api-staging` |
+| any PR branch | Preview           | shown on the PR                                           | `orava-api-staging` |
 
 - **One origin for the browser.** The app calls `/api/...` on its own address; Vercel forwards it
   to Cloud Run (`rewrites` in `apps/web/vercel.json`). So no CORS and no API URL in the bundle.
