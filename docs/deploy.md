@@ -230,6 +230,20 @@ only after the API job, via a Deploy Hook called from `ci.yml`.)
 
 At near-zero traffic this is €0: Cloud Run scales to 0 and has a monthly free allowance; Workload
 Identity Federation and service accounts are free; the first 6 secret versions and ~0.5 GB of
-registry storage are free (the cleanup rule keeps it there). Things that cost money: raising
-`--min-instances` above 0 and heavy traffic (capped by `--max-instances`). Watch Billing → Reports;
-a budget alert is set on the billing account.
+registry storage are free (the cleanup rule keeps it there); Vercel Hobby is free. Things that
+cost money: Gemini, raising `--min-instances` above 0, and heavy traffic (capped by
+`--max-instances`).
+
+Cost guards, strongest first:
+
+- **Spend cap** (Billing → Budgets & caps): €5/month on the project, enforced. Over the cap,
+  Google pauses the project's paid services (the API goes offline, the Vercel site loads but `/api`
+  fails) instead of billing more. Costs are recorded up to ~24 h late, so it can overshoot a
+  little. Resets on the 1st of the month; can be lifted by hand.
+- **Gemini prepaid credits** (AI Studio → Billing), auto-reload off: at €0 Gemini answers 402 and
+  the app shows AI as unavailable. Top up there, not in the Cloud billing account.
+- **App limits:** `AI_DAILY_LIMIT`, the per-user hourly AI limit, `--max-instances`.
+- Budget e-mails at 50/80/100% only warn.
+
+The Cloud billing account itself is postpay (charges the card after use); the cap is what stops
+it.
