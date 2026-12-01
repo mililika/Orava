@@ -1,7 +1,6 @@
-# Deployment (API on Google Cloud Run)
+# Deployment (API on Google Cloud Run, web app on Vercel)
 
-How the API gets from this repo to the internet, and the exact commands to rebuild the setup.
-The web app (Vercel) is a separate service and isn't covered here yet.
+How the app gets from this repo to the internet, and the exact commands to rebuild the setup.
 
 ## Environments
 
@@ -11,6 +10,8 @@ The web app (Vercel) is a separate service and isn't covered here yet.
 | `main`    | `orava-api`         | `https://orava-api-263854815290.europe-north1.run.app`         | 2             | 2000 (default)   |
 
 Both use the same Supabase database, the same secrets and the same runtime identity.
+Both use `GEMINI_MODEL=gemini-3.5-flash-lite` and `GEMINI_FALLBACK_MODEL=gemini-3.1-flash-lite`
+(cheapest models that fit; change with `--update-env-vars`, no rebuild, try on staging first).
 
 **Flow:** feature branch → PR into `staging` → merge deploys staging → test → PR `staging` →
 `main` → merge deploys production.
@@ -169,10 +170,82 @@ gcloud run services update-traffic orava-api --region $R --to-revisions <revisio
 
 Rollback works for the last 5 images of each environment (older ones are cleaned up).
 
+## Web app (Vercel)
+
+One Vercel project, `orava`, built from `apps/web`. Vercel deploys it itself from GitHub (its own
+GitHub app), separately from the API workflow above.
+
+| Branch    | Vercel deployment | URL                                                       | `/api` goes to      |
+| --------- | ----------------- | --------------------------------------------------------- | ------------------- |
+| `main`    | Production        | `https://orava.vercel.app`                                | `orava-api`         |
+| `staging` | Preview           | `https://orava-git-staging-mililikas-projects.vercel.app` | `orava-api-staging` |
+
+- **Only `main` and `staging` deploy** (`git.deploymentEnabled`): `"**": false` turns off every
+  branch, and the two `true` rules win for those branches (Vercel: any matching `true` wins).
+  Feature branches and PRs get no preview; test on staging.
+- **One origin for the browser.** The app calls `/api/...` on its own address; Vercel forwards it
+  to Cloud Run (`rewrites` in `apps/web/vercel.json`). So no CORS and no API URL in the bundle.
+- **Which API:** a request on the host `orava.vercel.app` goes to production; every other host
+  (staging, a deployment's own URL) goes to staging. A custom domain later needs its
+  own production rule.
+- **Build** (all in `apps/web/vercel.json`): `npm ci` at the repo root (its `postinstall` builds
+  the shared packages), then `npm run build:checked` = Expo web export + the leak guard on the
+  real bundle. Output `dist`.
+- **Skipped build:** `ignoreCommand` compares with the last successful deployment of that branch
+  (`VERCEL_GIT_PREVIOUS_SHA`); nothing changed in `apps/web`, `packages`, `scripts` or the root
+  package files → no new deployment. Exit 0 = skip, anything else = build.
+- **Staging is private** (Vercel Deployment Protection): only people logged in to the
+  Vercel team can open it. Production is public.
+
+Project settings (dashboard): Root Directory `apps/web`, Node.js 24.x, production branch `main`,
+domain `orava.vercel.app`. Environment variables, for Production and Preview (public values,
+they end up in the bundle):
+
+| Name                                   | Value                                      |
+| -------------------------------------- | ------------------------------------------ |
+| `EXPO_PUBLIC_SUPABASE_URL`             | `https://<project-ref>.supabase.co`        |
+| `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | the publishable key (`sb_publishable_...`) |
+| `EXPO_PUBLIC_CONTACT_EMAIL`            | optional, shown in the AI-limit popup      |
+
+`EXPO_PUBLIC_API_URL` stays unset (same origin). Changing an env var needs a redeploy, since the
+values are baked in at build time.
+
+## Web and API versions can differ (version skew)
+
+The web app (Vercel) and the API (Cloud Run) deploy separately, so for a while they run different
+versions: a new web app usually goes live minutes before its API, and a browser tab opened before
+a release keeps running the old web app against the new API for hours. Deploy order can't fix the
+second case, so **every change must work with the previous version on the other side**:
+
+- **Safe in one release:** adding a response field, adding an optional request field, adding an
+  endpoint (the web app starts calling it in a later release). Contracts aren't `.strict()`, so
+  zod drops fields it doesn't know.
+- **Takes two releases** (expand, then contract): making a request field required (optional
+  first), renaming or removing a response field (send both, switch the web app, then drop the
+  old one), removing an endpoint (stop calling it first).
+
+Before each `staging` → `main` PR, ask: would the old web app work with the new API, and the new
+web app with the old API? If not, split the change. (Not chosen for now: making Vercel deploy
+only after the API job, via a Deploy Hook called from `ci.yml`.)
+
 ## Costs
 
 At near-zero traffic this is €0: Cloud Run scales to 0 and has a monthly free allowance; Workload
 Identity Federation and service accounts are free; the first 6 secret versions and ~0.5 GB of
-registry storage are free (the cleanup rule keeps it there). Things that cost money: raising
-`--min-instances` above 0 and heavy traffic (capped by `--max-instances`). Watch Billing → Reports;
-a budget alert is set on the billing account.
+registry storage are free (the cleanup rule keeps it there); Vercel Hobby is free. Things that
+cost money: Gemini, raising `--min-instances` above 0, and heavy traffic (capped by
+`--max-instances`).
+
+Cost guards, strongest first:
+
+- **Spend cap** (Billing → Budgets & caps): €5/month on the project, enforced. Over the cap,
+  Google pauses the project's paid services (the API goes offline, the Vercel site loads but `/api`
+  fails) instead of billing more. Costs are recorded up to ~24 h late, so it can overshoot a
+  little. Resets on the 1st of the month; can be lifted by hand.
+- **Gemini prepaid credits** (AI Studio → Billing), auto-reload off: at €0 Gemini answers 402 and
+  the app shows AI as unavailable. Top up there, not in the Cloud billing account.
+- **App limits:** `AI_DAILY_LIMIT`, the per-user hourly AI limit, `--max-instances`.
+- Budget e-mails at 50/80/100% only warn.
+
+The Cloud billing account itself is postpay (charges the card after use); the cap is what stops
+it.
