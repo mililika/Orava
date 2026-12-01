@@ -4,13 +4,8 @@ on:
   pull_request:
   push:
     branches: [main, staging]
-  # "Run workflow" button in the Actions tab: runs the checks and redeploys the branch's service
-  # even when no server file changed.
   workflow_dispatch:
 
-# One run at a time per branch. On a PR a newer push cancels the older run (its checks are
-# outdated anyway). On main and staging the newer run waits instead, so a deploy is never cut off
-# halfway; if several pile up, GitHub keeps only the newest waiting one.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -47,26 +42,19 @@ jobs:
       # Build only (no push), so a broken Dockerfile fails the PR.
       - run: docker build -f apps/server/Dockerfile -t orava-server .
 
-  # Deploys the API to Cloud Run after the checks pass: staging branch → orava-api-staging,
-  # main → orava-api. Only the image changes; env vars, secrets and scaling are set once per
-  # service with gcloud (docs/deploy.md). The web app is deployed by Vercel, not here.
   deploy:
     needs: [checks, docker]
     if: github.event_name != 'pull_request' && (github.ref_name == 'main' || github.ref_name == 'staging')
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    # Never two deploys of the same service at once; staging and production don't block each other.
     concurrency:
       group: deploy-${{ github.ref_name }}
       cancel-in-progress: false
-    # Shows up under "Deployments" on the repo page, with the service URL.
     environment:
       name: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
       url: ${{ steps.deploy.outputs.url }}
     permissions:
       contents: read
-      # Lets the job ask GitHub for its signed identity token (OIDC), which Google trades for a
-      # short-lived login as github-deployer. No key or password is stored anywhere.
       id-token: write
     env:
       PROJECT: gen-lang-client-0416495995
@@ -75,10 +63,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          # Full history, so the next step can compare this push with the previous one.
           fetch-depth: 0
-      # Skip the deploy when the push didn't touch anything that goes into the server image.
-      # Manual runs always deploy, and so does a push whose previous commit is unknown (new branch).
       - id: changes
         env:
           BEFORE: ${{ github.event.before }}
@@ -91,8 +76,6 @@ jobs:
           else
             echo "deploy=true" >> "$GITHUB_OUTPUT"
           fi
-      # Workload Identity Federation: Google accepts the token only from this repository (by its
-      # numeric ID) on main or staging. See docs/deploy.md.
       - if: steps.changes.outputs.deploy == 'true'
         uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
         with:
@@ -100,15 +83,12 @@ jobs:
           service_account: github-deployer@gen-lang-client-0416495995.iam.gserviceaccount.com
       - if: steps.changes.outputs.deploy == 'true'
         run: gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
-      # Tagged with the full commit SHA, so every image says which code it contains.
       - if: steps.changes.outputs.deploy == 'true'
         run: |
           IMAGE="$REGION-docker.pkg.dev/$PROJECT/orava/$SERVICE:$GITHUB_SHA"
           docker build -f apps/server/Dockerfile -t "$IMAGE" .
           docker push "$IMAGE"
           echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
-      # Cloud Run starts a new revision, waits for /api/health (the startup probe) and only then
-      # moves traffic to it. If it fails, the previous revision keeps serving.
       - id: deploy
         if: steps.changes.outputs.deploy == 'true'
         run: |
