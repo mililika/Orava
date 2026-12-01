@@ -3,12 +3,12 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, staging]
+  workflow_dispatch:
 
-# A newer push to the same PR cancels the older run.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -41,3 +41,68 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       # Build only (no push), so a broken Dockerfile fails the PR.
       - run: docker build -f apps/server/Dockerfile -t orava-server .
+
+  pr-source:
+    if: github.event_name == 'pull_request' && github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - if: github.head_ref != 'staging' || github.event.pull_request.head.repo.full_name != github.repository
+        run: |
+          echo "Pull requests into main must come from staging."
+          exit 1
+
+  deploy:
+    needs: [checks, docker]
+    if: github.event_name != 'pull_request' && (github.ref_name == 'main' || github.ref_name == 'staging')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency:
+      group: deploy-${{ github.ref_name }}
+      cancel-in-progress: false
+    environment:
+      name: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
+      url: ${{ steps.deploy.outputs.url }}
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      PROJECT: gen-lang-client-0416495995
+      REGION: europe-north1
+      SERVICE: ${{ github.ref_name == 'main' && 'orava-api' || 'orava-api-staging' }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+      - id: changes
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" != push ] || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          elif git diff --quiet "$BEFORE" "$GITHUB_SHA" -- apps/server packages package.json package-lock.json; then
+            echo "No server changes since $BEFORE: nothing to deploy."
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.changes.outputs.deploy == 'true'
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: projects/263854815290/locations/global/workloadIdentityPools/github/providers/github-orava
+          service_account: github-deployer@gen-lang-client-0416495995.iam.gserviceaccount.com
+      - if: steps.changes.outputs.deploy == 'true'
+        run: gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
+      - if: steps.changes.outputs.deploy == 'true'
+        run: |
+          IMAGE="$REGION-docker.pkg.dev/$PROJECT/orava/$SERVICE:$GITHUB_SHA"
+          docker build -f apps/server/Dockerfile -t "$IMAGE" .
+          docker push "$IMAGE"
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+      - id: deploy
+        if: steps.changes.outputs.deploy == 'true'
+        run: |
+          gcloud run deploy "$SERVICE" --image "$IMAGE" --region "$REGION" --project "$PROJECT" --quiet
+          URL=$(gcloud run services describe "$SERVICE" --region "$REGION" --project "$PROJECT" --format='value(status.url)')
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
+          curl --fail --silent --show-error "$URL/api/health"
