@@ -18,7 +18,17 @@
       "has": [
         {
           "type": "host",
-          "value": "orava.vercel.app"
+          "value": "orava-theta.vercel.app"
+        }
+      ],
+      "destination": "https://orava-api-263854815290.europe-north1.run.app/api/:path*"
+    },
+    {
+      "source": "/api/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "orava-mililikas-projects.vercel.app"
         }
       ],
       "destination": "https://orava-api-263854815290.europe-north1.run.app/api/:path*"
