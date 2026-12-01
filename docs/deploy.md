@@ -177,7 +177,7 @@ GitHub app), separately from the API workflow above.
 
 | Branch    | Vercel deployment | URL                                                       | `/api` goes to      |
 | --------- | ----------------- | --------------------------------------------------------- | ------------------- |
-| `main`    | Production        | `https://orava.vercel.app`                                | `orava-api`         |
+| `main`    | Production        | `https://orava-theta.vercel.app`                          | `orava-api`         |
 | `staging` | Preview           | `https://orava-git-staging-mililikas-projects.vercel.app` | `orava-api-staging` |
 
 - **Only `main` and `staging` deploy** (`git.deploymentEnabled`): `"**": false` turns off every
@@ -185,7 +185,8 @@ GitHub app), separately from the API workflow above.
   Feature branches and PRs get no preview; test on staging.
 - **One origin for the browser.** The app calls `/api/...` on its own address; Vercel forwards it
   to Cloud Run (`rewrites` in `apps/web/vercel.json`). So no CORS and no API URL in the bundle.
-- **Which API:** a request on the host `orava.vercel.app` goes to production; every other host
+- **Which API:** a request on a production host (`orava-theta.vercel.app`, and the
+  team alias `orava-mililikas-projects.vercel.app`) goes to production; every other host
   (staging, a deployment's own URL) goes to staging. A custom domain later needs its
   own production rule.
 - **Build** (all in `apps/web/vercel.json`): `npm ci` at the repo root (its `postinstall` builds
@@ -198,7 +199,7 @@ GitHub app), separately from the API workflow above.
   Vercel team can open it. Production is public.
 
 Project settings (dashboard): Root Directory `apps/web`, Node.js 24.x, production branch `main`,
-domain `orava.vercel.app`. Environment variables, for Production and Preview (public values,
+domain `orava-theta.vercel.app` (`orava.vercel.app` was taken). Environment variables, for Production and Preview (public values,
 they end up in the bundle):
 
 | Name                                   | Value                                      |
