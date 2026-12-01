@@ -16,8 +16,11 @@ Both use `GEMINI_MODEL=gemini-3.5-flash-lite` and `GEMINI_FALLBACK_MODEL=gemini-
 **Flow:** feature branch → PR into `staging` → merge deploys staging → test → PR `staging` →
 `main` → merge deploys production.
 
-**To do:** set `WEB_ORIGIN` on both services once the web app is on Vercel (now
-`http://localhost:8081` as a placeholder).
+`WEB_ORIGIN` (CORS allow-list) is the Vercel address of the same environment: production
+`https://orava-theta.vercel.app,https://orava-mililikas-projects.vercel.app`, staging
+`https://orava-git-staging-mililikas-projects.vercel.app`. The browser calls `/api` on its own
+origin through Vercel's rewrite, so CORS is only a second line here. A comma inside the value
+needs gcloud's `^|^` prefix: `--update-env-vars '^|^WEB_ORIGIN=https://a,https://b'`.
 
 ## How a deploy works (CD)
 
