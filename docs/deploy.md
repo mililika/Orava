@@ -10,6 +10,8 @@ How the app gets from this repo to the internet, and the exact commands to rebui
 | `main`    | `orava-api`         | `https://orava-api-263854815290.europe-north1.run.app`         | 2             | 2000 (default)   |
 
 Both use the same Supabase database, the same secrets and the same runtime identity.
+Both use `GEMINI_MODEL=gemini-3.5-flash-lite` and `GEMINI_FALLBACK_MODEL=gemini-3.1-flash-lite`
+(cheapest models that fit; change with `--update-env-vars`, no rebuild, try on staging first).
 
 **Flow:** feature branch → PR into `staging` → merge deploys staging → test → PR `staging` →
 `main` → merge deploys production.
