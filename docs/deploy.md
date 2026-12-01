@@ -173,16 +173,18 @@ Rollback works for the last 5 images of each environment (older ones are cleaned
 One Vercel project, `orava`, built from `apps/web`. Vercel deploys it itself from GitHub (its own
 GitHub app), separately from the API workflow above.
 
-| Branch        | Vercel deployment | URL                                                       | `/api` goes to      |
-| ------------- | ----------------- | --------------------------------------------------------- | ------------------- |
-| `main`        | Production        | `https://orava.vercel.app`                                | `orava-api`         |
-| `staging`     | Preview           | `https://orava-git-staging-mililikas-projects.vercel.app` | `orava-api-staging` |
-| any PR branch | Preview           | shown on the PR                                           | `orava-api-staging` |
+| Branch    | Vercel deployment | URL                                                       | `/api` goes to      |
+| --------- | ----------------- | --------------------------------------------------------- | ------------------- |
+| `main`    | Production        | `https://orava.vercel.app`                                | `orava-api`         |
+| `staging` | Preview           | `https://orava-git-staging-mililikas-projects.vercel.app` | `orava-api-staging` |
 
+- **Only `main` and `staging` deploy** (`git.deploymentEnabled`): `"**": false` turns off every
+  branch, and the two `true` rules win for those branches (Vercel: any matching `true` wins).
+  Feature branches and PRs get no preview; test on staging.
 - **One origin for the browser.** The app calls `/api/...` on its own address; Vercel forwards it
   to Cloud Run (`rewrites` in `apps/web/vercel.json`). So no CORS and no API URL in the bundle.
 - **Which API:** a request on the host `orava.vercel.app` goes to production; every other host
-  (staging, PR previews, a deployment's own URL) goes to staging. A custom domain later needs its
+  (staging, a deployment's own URL) goes to staging. A custom domain later needs its
   own production rule.
 - **Build** (all in `apps/web/vercel.json`): `npm ci` at the repo root (its `postinstall` builds
   the shared packages), then `npm run build:checked` = Expo web export + the leak guard on the
@@ -190,8 +192,8 @@ GitHub app), separately from the API workflow above.
 - **Skipped build:** `ignoreCommand` compares with the last successful deployment of that branch
   (`VERCEL_GIT_PREVIOUS_SHA`); nothing changed in `apps/web`, `packages`, `scripts` or the root
   package files → no new deployment. Exit 0 = skip, anything else = build.
-- **Preview deployments are private** (Vercel Deployment Protection): only people logged in to the
-  Vercel team can open them. Production is public.
+- **Staging is private** (Vercel Deployment Protection): only people logged in to the
+  Vercel team can open it. Production is public.
 
 Project settings (dashboard): Root Directory `apps/web`, Node.js 24.x, production branch `main`,
 domain `orava.vercel.app`. Environment variables, for Production and Preview (public values,
