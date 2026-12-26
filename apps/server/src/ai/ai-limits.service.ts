@@ -2,9 +2,12 @@ import { HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
 import type { AiLimitDetails } from '@orava/contracts';
 
 import { AppConfig } from '../config/app-config.js';
-import { type AiRequestKind, AiRequestsRepository } from '../db/ai-requests.repository.js';
+import {
+  type AiRequestKind,
+  AiRequestsRepository,
+  type AiUsage,
+} from '../db/ai-requests.repository.js';
 import type { User } from '../db/users.repository.js';
-import type { GeminiUsage } from './gemini.service.js';
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
@@ -27,8 +30,28 @@ export class AiLimitsService {
     private readonly requests: AiRequestsRepository,
   ) {}
 
+  /**
+   * Runs one Gemini request: takes a slot (or throws 429 `ai_limit` without calling `ask`), then
+   * saves how it went. No reply, or a throw, is saved as an error.
+   */
+  async track<T extends { usage: AiUsage } | undefined>(
+    user: User,
+    kind: AiRequestKind,
+    ask: () => Promise<T>,
+  ): Promise<T> {
+    const id = await this.take(user, kind);
+    let usage: AiUsage | undefined;
+    try {
+      const reply = await ask();
+      usage = reply?.usage;
+      return reply;
+    } finally {
+      await this.finish(id, usage);
+    }
+  }
+
   /** Records one request and returns its id for `finish`, or throws 429 `ai_limit`. */
-  async take(user: User, kind: AiRequestKind): Promise<number> {
+  private async take(user: User, kind: AiRequestKind): Promise<number> {
     const demo = !!user.visitorId;
     const caller = demo
       ? this.config.get('AI_DEMO_VISITOR_LIMIT')
@@ -63,7 +86,7 @@ export class AiLimitsService {
   }
 
   /** Saves how a request went. Never throws: the user already has their answer. */
-  async finish(id: number, usage?: GeminiUsage): Promise<void> {
+  private async finish(id: number, usage?: AiUsage): Promise<void> {
     try {
       await this.requests.finish(id, usage);
     } catch (err) {

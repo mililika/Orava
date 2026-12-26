@@ -164,7 +164,8 @@ gcloud run services update orava-api --region $R   # new revision reads the new 
 ### Turn on the demo profiles (once)
 
 `DEMO_TOKEN_SECRET` signs the demo visitors' tokens; without it the picker says the demo isn't
-available. Changing it ends every open demo session. The `ai_requests` table must exist first.
+available. Changing it ends every open demo session. The `ai_requests` table must exist first
+(`apps/server/sql/ai_requests.sql`).
 
 ```bash
 openssl rand -hex 32 | tr -d '\n' | gcloud secrets create demo-token-secret --replication-policy=automatic --data-file=-

@@ -8,7 +8,7 @@ import type { User } from '../db/users.repository.js';
 import { AiLimitsService } from './ai-limits.service.js';
 import { aiUnavailable } from './ai-unavailable.js';
 import { plainText } from './coach.js';
-import { GeminiService, type GeminiUsage } from './gemini.service.js';
+import { GeminiService, type GeminiReply } from './gemini.service.js';
 import { MonthContextService } from './month-context.service.js';
 import { OverviewService } from './overview.service.js';
 
@@ -45,8 +45,17 @@ export class AiController {
   ): Promise<void> {
     if (!this.model.available) throw aiUnavailable();
     const ctx = await this.months.load(user, body.month);
-    const requestId = await this.limits.take(user, 'chat');
+    await this.limits.track(user, 'chat', () => this.reply(res, ctx.system(), body.messages));
+    // Only after the usage is saved: Cloud Run may pause the CPU once the response is over.
+    res.end();
+  }
 
+  /** Streams Gemini's reply into `res`, without ending it. Undefined when there's no whole reply. */
+  private async reply(
+    res: Response,
+    system: string,
+    messages: ChatRequest['messages'],
+  ): Promise<GeminiReply | undefined> {
     res.status(200);
     res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
     res.setHeader('Cache-Control', 'no-cache');
@@ -60,24 +69,20 @@ export class AiController {
     });
     const send = (event: ChatEvent) => res.write(`data: ${JSON.stringify(event)}\n\n`);
 
-    let usage: GeminiUsage | undefined;
     try {
       const reply = await this.model.stream(
-        ctx.system(),
-        body.messages,
+        system,
+        messages,
         (soFar) => send({ type: 'delta', text: plainText(soFar) }),
         { signal: abort.signal },
       );
-      usage = reply.usage;
       send({ type: 'done', text: plainText(reply.text) });
+      return reply;
     } catch (e) {
-      if (abort.signal.aborted) return;
+      if (abort.signal.aborted) return undefined;
       this.logger.error(e);
       send({ type: 'error', code: 'internal', message: 'Orava couldn’t answer just now.' });
-    } finally {
-      // Before ending: Cloud Run may pause the CPU once the response is over.
-      await this.limits.finish(requestId, usage);
-      res.end();
+      return undefined;
     }
   }
 }

@@ -7,6 +7,14 @@ import type { User } from './users.repository.js';
 
 export type AiRequestKind = 'overview' | 'chat';
 
+/** What one answered request cost. */
+export interface AiUsage {
+  model: string;
+  inputTokens: number | null;
+  /** Thinking included, as Gemini bills it. */
+  outputTokens: number | null;
+}
+
 export interface AiCaps {
   /** Requests this caller (the user, or the demo visitor) may make per rolling window. */
   caller: number;
@@ -71,10 +79,7 @@ export class AiRequestsRepository {
   }
 
   /** How a request went. Without `usage`, Gemini never finished answering. */
-  async finish(
-    id: number,
-    usage?: { model: string; inputTokens: number | null; outputTokens: number | null },
-  ): Promise<void> {
+  async finish(id: number, usage?: AiUsage): Promise<void> {
     await this.db
       .update(aiRequests)
       .set({ status: usage ? 'ok' : 'error', ...usage })

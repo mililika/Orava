@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 
 import { AppConfig } from '../config/app-config.js';
+import type { AiUsage } from '../db/ai-requests.repository.js';
 import type { ChatMessage } from '@orava/contracts';
 
 export interface AskOptions {
@@ -16,16 +17,9 @@ const BUSY = new Set([429, 503]);
 /** Longest answer, in tokens, thinking included. Far above what the prompts ask for. */
 const MAX_OUTPUT_TOKENS = 2048;
 
-/** What one answered request cost. */
-export interface GeminiUsage {
-  model: string;
-  inputTokens: number | null;
-  /** Thinking included, as Gemini bills it. */
-  outputTokens: number | null;
-}
 export interface GeminiReply {
   text: string;
-  usage: GeminiUsage;
+  usage: AiUsage;
 }
 
 type Part = { text?: string; thought?: boolean };
@@ -46,7 +40,7 @@ const textOf = (data: GeminiResponse | null) =>
     .map((p) => p.text)
     .join('');
 
-const usageOf = (model: string, usage: Usage | undefined): GeminiUsage => ({
+const usageOf = (model: string, usage: Usage | undefined): AiUsage => ({
   model,
   inputTokens: usage?.promptTokenCount ?? null,
   outputTokens: usage ? (usage.candidatesTokenCount ?? 0) + (usage.thoughtsTokenCount ?? 0) : null,
