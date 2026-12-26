@@ -247,7 +247,7 @@ export function coachContext(rep: HealthReport): string {
       spentSoFarOtherThanRegular: r(rep.safe.spent),
       safeToSpendLeftThisMonth: r(rep.safe.left),
       daysLeft: rep.safe.daysLeft,
-      todayBudget: r(rep.safe.today.budget),
+      todayBudget: r(rep.safe.todayBudget),
       forecastLeftAtMonthEndAtCurrentPace: r(rep.safe.forecastKept),
     },
     pace: {

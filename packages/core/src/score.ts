@@ -34,9 +34,6 @@ export interface Score {
   betterThan: number;
   /** The months measured, oldest first. */
   months: string[];
-  income: number;
-  spending: number;
-  invested: number;
   /** Lowest balance over the window: money that never left the account. */
   floor: number;
   /** Floor above a 2-month spending cushion: money that just lies there. */
@@ -148,9 +145,6 @@ export function scoreOf(all: MonthTotals[], balance: number, variant: Variant = 
     pillars,
     betterThan: betterThan(score, variant),
     months: months.map((m) => m.month),
-    income,
-    spending,
-    invested,
     floor,
     idle,
     perMonth: {

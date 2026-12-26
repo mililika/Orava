@@ -40,7 +40,7 @@ export function evaluateOrava(s: Score, balance: number): OravaState {
   const weakest = [...s.pillars].sort(
     (a, b) => b.maxPoints - b.points - (a.maxPoints - a.points),
   )[0];
-  const base = { score: s.score, reasons };
+  const base = { reasons };
 
   if (balance < 0) {
     return {

@@ -3,7 +3,6 @@
 // happy bounces and wags, okay bobs, worried droops and sweats, alert shakes with a red ring.
 // The SVG is split into layers (tail, body, head, acorn, effects) so each layer can be
 // animated with React Native's Animated API on phone and web alike.
-// Change `hop` (e.g. a counter) to make Orava hop once.
 
 import { useEffect, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Animated, Easing, Platform, StyleSheet, View } from 'react-native';
@@ -119,13 +118,11 @@ function useReducedMotion() {
 export function Mascot({
   mood,
   size = 150,
-  hop = 0,
   ground = true,
   still = false,
 }: {
   mood: Mood;
   size?: number;
-  hop?: number;
   /** Soft shadow under the feet. Turn off on a white background (it reads as grey). */
   ground?: boolean;
   /** No idle motion. Always the case for people who asked for less motion. */
@@ -141,7 +138,6 @@ export function Mascot({
   // v: ping-pong 0↔1 driving the idle motion. loop: 0→1 repeating (ring, sweat).
   const [v] = useState(() => new Animated.Value(0));
   const [loop] = useState(() => new Animated.Value(0));
-  const [jump] = useState(() => new Animated.Value(1));
   const [blink, setBlink] = useState(false);
 
   useEffect(() => {
@@ -186,17 +182,6 @@ export function Mascot({
     };
   }, [mood, moves]);
 
-  useEffect(() => {
-    if (!hop) return;
-    jump.setValue(0);
-    Animated.timing(jump, {
-      toValue: 1,
-      duration: 700,
-      easing: Easing.bezier(0.3, 0.7, 0.4, 1),
-      useNativeDriver: native,
-    }).start();
-  }, [hop, jump]);
-
   // Rotate/scale around a point given in SVG units.
   const around = (px: number, py: number, t: object[]) => {
     const dx = px * k - w / 2;
@@ -208,25 +193,12 @@ export function Mascot({
   const deg = (a: number, b: number) =>
     v.interpolate({ inputRange: [0, 1], outputRange: [`${a}deg`, `${b}deg`] });
 
-  const hopY = jump.interpolate({
-    inputRange: [0, 0.25, 0.55, 0.75, 1],
-    outputRange: [0, -34 * k, 0, -7 * k, 0],
-  });
-  const hopSX = jump.interpolate({
-    inputRange: [0, 0.25, 0.55, 0.75, 1],
-    outputRange: [1.08, 0.94, 1.1, 1, 1],
-  });
-  const hopSY = jump.interpolate({
-    inputRange: [0, 0.25, 0.55, 0.75, 1],
-    outputRange: [0.9, 1.08, 0.88, 1, 1],
-  });
-
   const bob = around(104, 212, [
     { translateX: range(-cfg.shake * k, cfg.shake * k) },
-    { translateY: Animated.add(range(0, cfg.bob * k), hopY) },
+    { translateY: range(0, cfg.bob * k) },
     { rotate: deg(-cfg.rot, cfg.rot) },
-    { scaleX: Animated.multiply(range(1 + cfg.squash, 1 - cfg.squash), hopSX) },
-    { scaleY: Animated.multiply(range(1 - cfg.squash, 1 + cfg.squash), hopSY) },
+    { scaleX: range(1 + cfg.squash, 1 - cfg.squash) },
+    { scaleY: range(1 - cfg.squash, 1 + cfg.squash) },
   ]);
   const shadow = around(104, 216, [{ scale: range(...cfg.shadow) }]);
   const tail = around(111, 195, [

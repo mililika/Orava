@@ -1,6 +1,5 @@
 // The parts of S-mobiili around every screen: top header and the bottom bar.
 
-import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Text } from './Type';
@@ -14,13 +13,11 @@ import { Icon, type IconName } from './Icon';
 export function AppHeader({
   title,
   left,
-  right,
   orava,
 }: {
   title?: string;
   /** `showLabel`: the label next to the icon, for a button whose icon alone doesn't say it. */
   left?: { icon: IconName; label: string; onPress: () => void; showLabel?: boolean };
-  right?: ReactNode;
   /**
    * Small squirrel button that opens Money health from any screen. Its round border takes the
    * mood colour: green doing great, amber steady, orange heads up, red needs attention.
@@ -48,7 +45,6 @@ export function AppHeader({
       </View>
       {title ? <Text style={s.title}>{title}</Text> : <View style={{ flex: 1 }} />}
       <View style={[s.side, { alignItems: 'flex-end' }]}>
-        {right}
         {orava && (
           <Pressable
             onPress={orava.onPress}

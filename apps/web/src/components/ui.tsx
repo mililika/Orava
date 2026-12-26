@@ -8,28 +8,8 @@ import { Text } from './Type';
 import { colors, radius, type } from '../theme';
 import { Icon } from './Icon';
 
-export function Card({
-  children,
-  onPress,
-  style,
-  label,
-}: {
-  children: ReactNode;
-  onPress?: () => void;
-  style?: ViewStyle;
-  label?: string;
-}) {
-  if (!onPress) return <View style={[s.card, style]}>{children}</View>;
-  return (
-    <Pressable
-      onPress={onPress}
-      role="button"
-      accessibilityLabel={label}
-      style={({ pressed }) => [s.card, pressed && s.pressed, style]}
-    >
-      {children}
-    </Pressable>
-  );
+export function Card({ children, style }: { children: ReactNode; style?: ViewStyle }) {
+  return <View style={[s.card, style]}>{children}</View>;
 }
 
 export function SectionHead({
@@ -64,7 +44,6 @@ export function SectionHead({
 
 const s = StyleSheet.create({
   card: { backgroundColor: colors.card, borderRadius: radius.card, padding: 16 },
-  pressed: { backgroundColor: '#f6faf6' },
   secHead: {
     flexDirection: 'row',
     justifyContent: 'space-between',

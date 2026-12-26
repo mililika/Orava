@@ -20,11 +20,8 @@ import { monthRange } from './history';
 
 /** Where income goes, monthly average of the score window, in buckets. */
 export interface SplitPart {
-  key: 'moved' | 'bills' | 'essentials' | 'surprises' | 'extras' | 'saved';
   label: string;
   amount: number;
-  /** Share of the bar (income, or spending when spending is higher), 0–1. */
-  share: number;
 }
 
 /** What is safe to spend for the rest of the month, and how it is worked out. */
@@ -45,7 +42,8 @@ export interface SafeToSpend {
   monthName: string;
   /** Days left in the month, today included. */
   daysLeft: number;
-  today: { budget: number; spent: number; left: number };
+  /** What can still go out today, with what went out today already added back. */
+  todayBudget: number;
   /** Even share of what's left for each day after today. */
   perDayAfter: number;
   /** If spending keeps today's pace: what stays with you at month end. */
@@ -60,9 +58,6 @@ export interface Pace {
   usual: number;
   /** The category furthest above its usual pace, if any is more than €10 over. */
   watch: { category: string; spent: number; usual: number; over: number } | null;
-  /** Day of the month today, and days in the month. */
-  day: number;
-  daysInMonth: number;
   /** (Income − housing and utilities) ÷ days in the month: what can go out each day. */
   dailyLimit: number;
   /** Everyday spending so far ÷ days gone. */
@@ -165,7 +160,7 @@ export function buildHealth(
   const variant = partial ? 'pocket' : 'main';
   const score = scoreOf(months, balance, variant);
   const orava = evaluateOrava(score, balance);
-  const growth = growthOf(score, variant);
+  const growth = growthOf(score);
   const recurring = findRecurring(txs);
   const safe = safeToSpend(txs, months, recurring);
 
@@ -189,7 +184,7 @@ export function buildHealth(
     ),
     split: splitOf(score),
     recurring,
-    ahead: aheadOf(months, balance),
+    ahead: aheadOf(months),
     months,
     txs,
   };
@@ -272,8 +267,6 @@ function paceOf(txs: Transaction[], months: MonthTotals[]): Pace {
       spent: 0,
       usual: 0,
       watch: null,
-      day: 1,
-      daysInMonth: 30,
       dailyLimit: 0,
       dailySoFar: 0,
     };
@@ -313,8 +306,6 @@ function paceOf(txs: Transaction[], months: MonthTotals[]): Pace {
     spent,
     usual,
     watch,
-    day: d,
-    daysInMonth,
     dailyLimit: Math.max(0, free) / daysInMonth,
     dailySoFar: spent / Math.max(1, d),
   };
@@ -326,21 +317,16 @@ function paceOf(txs: Transaction[], months: MonthTotals[]): Pace {
  */
 export function splitOf(s: Score): SplitPart[] {
   const p = s.perMonth;
-  const saved = Math.max(0, p.income - p.swept - p.spending);
-  const base = Math.max(p.income, p.swept + p.spending) || 1;
-  const parts: Omit<SplitPart, 'share'>[] = [
-    ...(p.swept > 0
-      ? [{ key: 'moved' as const, label: 'To your other bank', amount: p.swept }]
-      : []),
-    { key: 'bills', label: 'Housing', amount: p.fixed },
-    { key: 'essentials', label: 'Essentials', amount: p.needs },
-    { key: 'surprises', label: 'Surprises', amount: p.surprises },
-    { key: 'extras', label: 'Flexible spending', amount: p.slips },
-    { key: 'saved', label: 'Saved', amount: saved },
+  const parts: SplitPart[] = [
+    ...(p.swept > 0 ? [{ label: 'To your other bank', amount: p.swept }] : []),
+    { label: 'Housing', amount: p.fixed },
+    { label: 'Essentials', amount: p.needs },
+    { label: 'Surprises', amount: p.surprises },
+    { label: 'Flexible spending', amount: p.slips },
+    { label: 'Saved', amount: Math.max(0, p.income - p.swept - p.spending) },
   ];
   // A spending account often has no bills or surprises here: leave out empty slices.
-  const shown = s.variant === 'pocket' ? parts.filter((x) => x.amount >= 1) : parts;
-  return shown.map((x) => ({ ...x, share: x.amount / base }));
+  return s.variant === 'pocket' ? parts.filter((x) => x.amount >= 1) : parts;
 }
 
 /**
@@ -397,7 +383,6 @@ function safeToSpend(
       .filter((t) => t.date === todayDate && isSpending(t) && !recKeys.has(recurringKeyOf(t)))
       .map((t) => -t.amount),
   );
-  const budget = Math.max(0, left + spentToday) / daysLeft;
   const perDayAfter = daysLeft > 1 ? Math.max(0, left) / (daysLeft - 1) : 0;
 
   // Forecast: everyday spending keeps the pace of the days so far.
@@ -416,7 +401,7 @@ function safeToSpend(
     left,
     monthName: todayDate ? monthLabel(todayDate.slice(0, 7)).split(' ')[0] : '',
     daysLeft,
-    today: { budget, spent: spentToday, left: budget - spentToday },
+    todayBudget: Math.max(0, left + spentToday) / daysLeft,
     perDayAfter,
     forecastKept,
   };

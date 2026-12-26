@@ -1,5 +1,5 @@
 // Month stepper at the top of Money health: ‹ September 2026 ›. The whole screen shows that
-// month; the newest month in the data is "now". Months from orava/history.ts.
+// month; the newest month in the data is "now". Months from history.ts in @orava/core.
 
 import { Pressable, StyleSheet, View } from 'react-native';
 
