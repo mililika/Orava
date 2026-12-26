@@ -3,10 +3,9 @@
 // happy bounces and wags, okay bobs, worried droops and sweats, alert shakes with a red ring.
 // The SVG is split into layers (tail, body, head, acorn, effects) so each layer can be
 // animated with React Native's Animated API on phone and web alike.
-// Change `hop` (e.g. a counter) to make Orava hop once.
 
 import { useEffect, useState, type ReactNode } from 'react';
-import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Platform, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Ellipse, G, Path, Rect } from 'react-native-svg';
 
 import type { Mood } from '@orava/core';
@@ -101,27 +100,44 @@ const CFG: Record<
   },
 };
 
+/** Whether the user asked their device for less motion. */
+function useReducedMotion() {
+  const [reduced, setReduced] = useState(false);
+  useEffect(() => {
+    let live = true;
+    AccessibilityInfo.isReduceMotionEnabled().then((on) => live && setReduced(on));
+    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduced);
+    return () => {
+      live = false;
+      sub?.remove();
+    };
+  }, []);
+  return reduced;
+}
+
 export function Mascot({
   mood,
   size = 150,
-  hop = 0,
   ground = true,
+  still = false,
 }: {
   mood: Mood;
   size?: number;
-  hop?: number;
   /** Soft shadow under the feet. Turn off on a white background (it reads as grey). */
   ground?: boolean;
+  /** No idle motion. Always the case for people who asked for less motion. */
+  still?: boolean;
 }) {
   const w = size;
   const h = (size * VB_H) / VB_W;
   const k = size / VB_W;
   const cfg = CFG[mood];
+  const reduced = useReducedMotion();
+  const moves = !still && !reduced;
 
   // v: ping-pong 0↔1 driving the idle motion. loop: 0→1 repeating (ring, sweat).
   const [v] = useState(() => new Animated.Value(0));
   const [loop] = useState(() => new Animated.Value(0));
-  const [jump] = useState(() => new Animated.Value(1));
   const [blink, setBlink] = useState(false);
 
   useEffect(() => {
@@ -129,6 +145,7 @@ export function Mascot({
     const { half, loopMs } = CFG[mood];
     v.setValue(0);
     loop.setValue(0);
+    if (!moves) return;
     const a = Animated.loop(
       Animated.sequence([
         Animated.timing(v, { toValue: 1, duration: half, easing: ease, useNativeDriver: native }),
@@ -149,10 +166,10 @@ export function Mascot({
       a.stop();
       b.stop();
     };
-  }, [mood, v, loop]);
+  }, [mood, moves, v, loop]);
 
   useEffect(() => {
-    if (mood === 'alert') return;
+    if (mood === 'alert' || !moves) return;
     let t: ReturnType<typeof setTimeout> | undefined;
     const id = setInterval(() => {
       setBlink(true);
@@ -161,19 +178,9 @@ export function Mascot({
     return () => {
       clearInterval(id);
       if (t) clearTimeout(t);
+      setBlink(false);
     };
-  }, [mood]);
-
-  useEffect(() => {
-    if (!hop) return;
-    jump.setValue(0);
-    Animated.timing(jump, {
-      toValue: 1,
-      duration: 700,
-      easing: Easing.bezier(0.3, 0.7, 0.4, 1),
-      useNativeDriver: native,
-    }).start();
-  }, [hop, jump]);
+  }, [mood, moves]);
 
   // Rotate/scale around a point given in SVG units.
   const around = (px: number, py: number, t: object[]) => {
@@ -186,25 +193,12 @@ export function Mascot({
   const deg = (a: number, b: number) =>
     v.interpolate({ inputRange: [0, 1], outputRange: [`${a}deg`, `${b}deg`] });
 
-  const hopY = jump.interpolate({
-    inputRange: [0, 0.25, 0.55, 0.75, 1],
-    outputRange: [0, -34 * k, 0, -7 * k, 0],
-  });
-  const hopSX = jump.interpolate({
-    inputRange: [0, 0.25, 0.55, 0.75, 1],
-    outputRange: [1.08, 0.94, 1.1, 1, 1],
-  });
-  const hopSY = jump.interpolate({
-    inputRange: [0, 0.25, 0.55, 0.75, 1],
-    outputRange: [0.9, 1.08, 0.88, 1, 1],
-  });
-
   const bob = around(104, 212, [
     { translateX: range(-cfg.shake * k, cfg.shake * k) },
-    { translateY: Animated.add(range(0, cfg.bob * k), hopY) },
+    { translateY: range(0, cfg.bob * k) },
     { rotate: deg(-cfg.rot, cfg.rot) },
-    { scaleX: Animated.multiply(range(1 + cfg.squash, 1 - cfg.squash), hopSX) },
-    { scaleY: Animated.multiply(range(1 - cfg.squash, 1 + cfg.squash), hopSY) },
+    { scaleX: range(1 + cfg.squash, 1 - cfg.squash) },
+    { scaleY: range(1 - cfg.squash, 1 + cfg.squash) },
   ]);
   const shadow = around(104, 216, [{ scale: range(...cfg.shadow) }]);
   const tail = around(111, 195, [

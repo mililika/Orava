@@ -1,5 +1,6 @@
 import { Body, Controller, Get, Logger, Post, Query, Res } from '@nestjs/common';
 import { ChatEvent, ChatRequest, OverviewQuery, type OverviewResponse } from '@orava/contracts';
+import { chartOf, type HealthReport } from '@orava/core';
 import type { Response } from 'express';
 
 import { CurrentUser } from '../auth/decorators.js';
@@ -7,7 +8,7 @@ import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import type { User } from '../db/users.repository.js';
 import { AiLimitsService } from './ai-limits.service.js';
 import { aiUnavailable } from './ai-unavailable.js';
-import { plainText } from './coach.js';
+import { chatSystem, splitReply } from './coach.js';
 import { GeminiService, type GeminiReply } from './gemini.service.js';
 import { MonthContextService } from './month-context.service.js';
 import { OverviewService } from './overview.service.js';
@@ -45,7 +46,7 @@ export class AiController {
   ): Promise<void> {
     if (!this.model.available) throw aiUnavailable();
     const ctx = await this.months.load(user, body.month);
-    await this.limits.track(user, 'chat', () => this.reply(res, ctx.system(), body.messages));
+    await this.limits.track(user, 'chat', () => this.reply(res, ctx.report(), body.messages));
     // Only after the usage is saved: Cloud Run may pause the CPU once the response is over.
     res.end();
   }
@@ -53,7 +54,7 @@ export class AiController {
   /** Streams Gemini's reply into `res`, without ending it. Undefined when there's no whole reply. */
   private async reply(
     res: Response,
-    system: string,
+    report: HealthReport,
     messages: ChatRequest['messages'],
   ): Promise<GeminiReply | undefined> {
     res.status(200);
@@ -71,12 +72,13 @@ export class AiController {
 
     try {
       const reply = await this.model.stream(
-        system,
+        chatSystem(report),
         messages,
-        (soFar) => send({ type: 'delta', text: plainText(soFar) }),
+        (soFar) => send({ type: 'delta', text: splitReply(soFar).text }),
         { signal: abort.signal },
       );
-      send({ type: 'done', text: plainText(reply.text) });
+      const { text, chartId } = splitReply(reply.text);
+      send({ type: 'done', text, chart: chartOf(report, chartId) });
       return reply;
     } catch (e) {
       if (abort.signal.aborted) return undefined;

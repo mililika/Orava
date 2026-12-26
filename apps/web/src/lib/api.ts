@@ -15,7 +15,7 @@ import {
   type OverviewDto,
   OverviewResponse,
 } from '@orava/contracts';
-import type { Account } from '@orava/core';
+import type { Account, Chart } from '@orava/core';
 // expo/fetch streams response bodies (the chat) on every platform; on web it's the browser's fetch.
 import { fetch } from 'expo/fetch';
 
@@ -122,12 +122,14 @@ export function createTransaction(
 
 /** Orava's read of a month (Gemini, cached on the server until the month's data changes). */
 export async function getOverview(month: string): Promise<OverviewDto> {
-  const { overview } = await request(
-    'GET',
-    `/ai/overview?month=${encodeURIComponent(month)}`,
-    OverviewResponse,
-  );
-  return overview;
+  const path = `/ai/overview?month=${encodeURIComponent(month)}`;
+  return (await request('GET', path, OverviewResponse)).overview;
+}
+
+/** Orava's answer, with a chart of the user's data when one helps. */
+export interface ChatReply {
+  text: string;
+  chart: Chart | null;
 }
 
 /**
@@ -139,12 +141,12 @@ export async function streamChat(
   body: ChatRequest,
   onText: (soFar: string) => void,
   signal?: AbortSignal,
-): Promise<string> {
+): Promise<ChatReply> {
   const res = await send('POST', '/ai/chat', body, signal);
-  let reply: string | null = null;
+  let reply: ChatReply | null = null;
   const onEvent = (event: ChatEvent) => {
     if (event.type === 'delta') onText(event.text);
-    else if (event.type === 'done') reply = event.text;
+    else if (event.type === 'done') reply = { text: event.text, chart: event.chart };
     else throw new ApiError(502, 'internal', event.message);
   };
   // Each event is a "data: {json}" line followed by a blank line; one can span network chunks.

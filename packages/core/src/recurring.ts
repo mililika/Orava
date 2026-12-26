@@ -25,8 +25,6 @@ export interface RecurringPayment {
   basket: Basket;
   /** Typical monthly amount (median of the last 3 full months). */
   monthly: number;
-  /** Largest gap from the typical amount, 0–1. 0 = the same amount every month. */
-  spread: number;
   /** Typical day of the month it leaves. */
   day: number;
   /** Already paid in the current month. */
@@ -38,14 +36,8 @@ export interface RecurringSummary {
   items: RecurringPayment[];
   /** Sum of typical monthly amounts. */
   monthlyTotal: number;
-  /** Still expected this month (not paid yet). */
-  upcoming: number;
-  /** Over the 3 full months: share of outgoing transactions and of spent euros that were recurring. */
-  txShare: number;
+  /** Over the 3 full months: share of spent euros that were recurring. */
   spendShare: number;
-  txCount: number;
-  recurringTxCount: number;
-  currentMonth: string;
 }
 
 const CATEGORY_KEYED = new Set(['Housing', 'Utilities', 'Invest Deposit', 'Salary Sweep']);
@@ -90,11 +82,12 @@ export function findRecurring(txs: Transaction[]): RecurringSummary {
     const paid = perMonth.filter((v) => v > 0);
     if (isBill ? paid.length < BILL_MIN_MONTHS : paid.length < months.length) continue;
     const typical = median(paid);
+    // Largest gap from the typical amount, 0–1.
     const spread = Math.max(...paid.map((v) => Math.abs(v - typical) / typical));
     const days = list.map((t) => Number(t.date.slice(8, 10)));
     const day = Math.round(median(days));
     const steady =
-      perMonth.every((v, i) => list.filter((t) => t.date.startsWith(months[i])).length <= 2) &&
+      months.every((m) => list.filter((t) => t.date.startsWith(m)).length <= 2) &&
       spread <= AMOUNT_TOLERANCE &&
       days.every((x) => Math.abs(x - day) <= DAY_TOLERANCE);
     if (!(isBill || steady)) continue;
@@ -106,7 +99,6 @@ export function findRecurring(txs: Transaction[]): RecurringSummary {
       category,
       basket,
       monthly: typical,
-      spread,
       day,
       paidThisMonth: now.length > 0,
       paidAmount: sum(now.map((t) => -t.amount)),
@@ -120,12 +112,7 @@ export function findRecurring(txs: Transaction[]): RecurringSummary {
   return {
     items,
     monthlyTotal: sum(items.map((i) => i.monthly)),
-    upcoming: sum(items.filter((i) => !i.paidThisMonth).map((i) => i.monthly)),
-    txShare: inFull.length ? inFull.filter(isRec).length / inFull.length : 0,
     spendShare: spentAll ? sum(inFull.filter(isRec).map((t) => -t.amount)) / spentAll : 0,
-    txCount: inFull.length,
-    recurringTxCount: inFull.filter(isRec).length,
-    currentMonth,
   };
 }
 

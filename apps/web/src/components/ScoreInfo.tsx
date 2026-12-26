@@ -1,16 +1,18 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+
+import { Text } from './Type';
 
 import type { Score } from '@orava/core';
-import { colors } from '../theme';
+import { MOODS } from '../orava/moods';
+import { colors, type } from '../theme';
 
 const barColor = (share: number) =>
-  share >= 0.8 ? '#2E9B5F' : share >= 0.4 ? '#C98A2B' : '#D2652A';
+  (share >= 0.8 ? MOODS.happy : share >= 0.4 ? MOODS.okay : MOODS.worried).color;
 
 export function ScoreInfo({ score }: { score: Score }) {
   return (
     <View style={s.wrap}>
-      <Text style={s.h}>How it’s calculated</Text>
-      <Text style={s.lead}>Values are averaged over the last 3 months.</Text>
+      <Text style={s.lead}>Each part is measured over the last three months and earns points.</Text>
       {score.pillars.map((p) => {
         const share = p.points / p.maxPoints;
         return (
@@ -41,19 +43,18 @@ export function ScoreInfo({ score }: { score: Score }) {
 }
 
 const s = StyleSheet.create({
-  wrap: { gap: 4, marginTop: 12 },
-  h: { fontSize: 14, fontWeight: '700', color: colors.green },
-  lead: { fontSize: 12.5, color: colors.ink2, marginBottom: 4 },
+  wrap: { marginTop: 8 },
+  lead: { ...type.small, color: colors.ink2, marginBottom: 4 },
   pillar: {
-    gap: 4,
-    paddingVertical: 8,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.line,
+    gap: 5,
+    paddingVertical: 9,
+    borderTopWidth: 1,
+    borderTopColor: colors.hairline,
   },
   row: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
-  name: { flex: 1, fontSize: 14, fontWeight: '700', color: colors.ink },
-  value: { fontSize: 14, fontWeight: '700', color: colors.ink },
-  points: { fontSize: 12.5, color: colors.ink2, minWidth: 42, textAlign: 'right' },
-  track: { height: 6, borderRadius: 3, backgroundColor: '#edf2ee', overflow: 'hidden' },
+  name: { ...type.body, flex: 1, fontWeight: '600', color: colors.ink },
+  value: { ...type.body, fontWeight: '700', color: colors.ink },
+  points: { ...type.small, color: colors.ink2, minWidth: 44, textAlign: 'right' },
+  track: { height: 6, borderRadius: 3, backgroundColor: colors.hairline },
   fill: { height: 6, borderRadius: 3 },
 });

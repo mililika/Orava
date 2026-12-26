@@ -15,7 +15,7 @@ const ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/models';
 const BUSY = new Set([429, 503]);
 
 /** Longest answer, in tokens, thinking included. Far above what the prompts ask for. */
-const MAX_OUTPUT_TOKENS = 2048;
+const MAX_OUTPUT_TOKENS = 4096;
 
 export interface GeminiReply {
   text: string;

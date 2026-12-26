@@ -28,9 +28,6 @@ export interface BasketSums {
   spending: number;
 }
 
-/** Category multipliers for "what if": e.g. { Restaurants: 0.8 } = 20% less on restaurants. */
-export type Multipliers = Record<string, number>;
-
 /**
  * Monthly totals, oldest month first.
  * `txs` is newest first (as the app keeps them) and `balance` is the balance after the newest one;
@@ -69,16 +66,34 @@ export function monthlyTotals(txs: Transaction[], balance: number): MonthTotals[
   return [...byMonth.values()].sort((a, b) => (a.month < b.month ? -1 : 1));
 }
 
-export function basketSums(byCategory: Record<string, number>, mult: Multipliers = {}): BasketSums {
+export function basketSums(byCategory: Record<string, number>): BasketSums {
   const s: BasketSums = { fixed: 0, needs: 0, surprises: 0, slips: 0, spending: 0 };
   for (const [cat, eur] of Object.entries(byCategory)) {
     const b = basketOf(cat, -1) as Basket;
     if (!SPENDING_BASKETS.includes(b)) continue;
-    const v = eur * (mult[cat] ?? 1);
-    s[b as keyof Omit<BasketSums, 'spending'>] += v;
-    s.spending += v;
+    s[b as keyof Omit<BasketSums, 'spending'>] += eur;
+    s.spending += eur;
   }
   return s;
+}
+
+/** Income that stays here: without the money moved on to another bank. */
+export const netIncome = (m: MonthTotals) => m.income - m.sweptOut;
+
+/** What a month left over: net income minus spending. Below zero, more went out than came in. */
+export const leftOverOf = (m: MonthTotals) => netIncome(m) - basketSums(m.byCategory).spending;
+
+/**
+ * Money in against money out. Money moved to another bank comes off the income, unless more was
+ * moved than came in: then it counts as going out, so money in is never below zero.
+ */
+export function inAndOutOf(income: number, moved: number, spent: number) {
+  const movedIsOut = moved > income;
+  return {
+    cameIn: movedIsOut ? income : income - moved,
+    wentOut: movedIsOut ? spent + moved : spent,
+    movedIsOut,
+  };
 }
 
 export function averageByCategory(months: MonthTotals[]): Record<string, number> {

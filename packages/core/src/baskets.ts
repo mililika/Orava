@@ -28,13 +28,3 @@ export function basketOf(category: string, amount: number): Basket {
 
 /** Baskets that count as spending. */
 export const SPENDING_BASKETS: Basket[] = ['fixed', 'needs', 'surprises', 'slips'];
-
-export const BASKET_LABEL: Record<Basket, string> = {
-  income: 'Income',
-  fixed: 'Housing',
-  needs: 'Essentials',
-  surprises: 'Surprises',
-  slips: 'Flexible spending',
-  invested: 'Invested',
-  transfer: 'Transfers',
-};

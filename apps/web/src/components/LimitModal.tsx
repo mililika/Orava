@@ -2,7 +2,9 @@
 // `ai_limit` (lib/api.ts reports it through lib/aiStatus.ts), from an overview or from Ask Orava.
 
 import { useEffect, useState } from 'react';
-import { Linking, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, Modal, Pressable, StyleSheet, View } from 'react-native';
+
+import { Text } from './Type';
 
 import { type AiLimitHit, onLimitReached } from '../lib/aiStatus';
 import { Mascot } from '../orava/Mascot';

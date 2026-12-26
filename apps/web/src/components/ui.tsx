@@ -1,54 +1,15 @@
 // Small building blocks shared by every card.
 
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 
-import { colors, radius } from '../theme';
+import { Text } from './Type';
+
+import { colors, radius, type } from '../theme';
 import { Icon } from './Icon';
 
-export function Card({
-  children,
-  onPress,
-  style,
-  label,
-}: {
-  children: ReactNode;
-  onPress?: () => void;
-  style?: ViewStyle;
-  label?: string;
-}) {
-  if (!onPress) return <View style={[s.card, style]}>{children}</View>;
-  return (
-    <Pressable
-      onPress={onPress}
-      role="button"
-      accessibilityLabel={label}
-      style={({ pressed }) => [s.card, pressed && s.pressed, style]}
-    >
-      {children}
-    </Pressable>
-  );
-}
-
-export function Pill({
-  title,
-  onPress,
-  variant = 'solid',
-}: {
-  title: string;
-  onPress: () => void;
-  variant?: 'solid' | 'outline';
-}) {
-  const outline = variant === 'outline';
-  return (
-    <Pressable
-      onPress={onPress}
-      role="button"
-      style={({ pressed }) => [s.pill, outline && s.pillOutline, pressed && { opacity: 0.75 }]}
-    >
-      <Text style={[s.pillText, outline && { color: colors.green }]}>{title}</Text>
-    </Pressable>
-  );
+export function Card({ children, style }: { children: ReactNode; style?: ViewStyle }) {
+  return <View style={[s.card, style]}>{children}</View>;
 }
 
 export function SectionHead({
@@ -62,8 +23,10 @@ export function SectionHead({
 }) {
   return (
     <View style={s.secHead}>
-      <Text style={s.secTitle}>{title}</Text>
-      {right ? <Text style={s.secTitle}>{right}</Text> : null}
+      <Text role="heading" aria-level={2} style={s.secTitle}>
+        {title}
+      </Text>
+      {right ? <Text style={s.secRight}>{right}</Text> : null}
       {action ? (
         <Pressable
           onPress={action.onPress}
@@ -81,17 +44,6 @@ export function SectionHead({
 
 const s = StyleSheet.create({
   card: { backgroundColor: colors.card, borderRadius: radius.card, padding: 16 },
-  pressed: { backgroundColor: '#f6faf6' },
-  pill: {
-    backgroundColor: colors.green,
-    borderRadius: radius.pill,
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    borderWidth: 1.5,
-    borderColor: colors.green,
-  },
-  pillOutline: { backgroundColor: '#fff' },
-  pillText: { color: '#fff', fontSize: 14, fontWeight: '600' },
   secHead: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -100,12 +52,13 @@ const s = StyleSheet.create({
     paddingTop: 6,
   },
   plus: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: colors.green,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  secTitle: { fontSize: 19, fontWeight: '700', color: colors.green },
+  secRight: { ...type.body, fontWeight: '700', color: colors.ink },
+  secTitle: { ...type.heading, color: colors.green },
 });

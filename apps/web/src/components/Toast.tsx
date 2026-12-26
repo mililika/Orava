@@ -2,7 +2,9 @@
 // (React Native's Alert does nothing in the browser).
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+
+import { Text } from './Type';
 
 import { colors } from '../theme';
 

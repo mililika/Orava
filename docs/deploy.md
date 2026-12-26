@@ -234,19 +234,12 @@ values are baked in at build time.
 
 The web app (Vercel) and the API (Cloud Run) deploy separately, so for a while they run different
 versions: a new web app usually goes live minutes before its API, and a browser tab opened before
-a release keeps running the old web app against the new API for hours. Deploy order can't fix the
-second case, so **every change must work with the previous version on the other side**:
+a release keeps running the old web app against the new API for hours.
 
-- **Safe in one release:** adding a response field, adding an optional request field, adding an
-  endpoint (the web app starts calling it in a later release). Contracts aren't `.strict()`, so
-  zod drops fields it doesn't know.
-- **Takes two releases** (expand, then contract): making a request field required (optional
-  first), renaming or removing a response field (send both, switch the web app, then drop the
-  old one), removing an endpoint (stop calling it first).
-
-Before each `staging` → `main` PR, ask: would the old web app work with the new API, and the new
-web app with the old API? If not, split the change. (Not chosen for now: making Vercel deploy
-only after the API job, via a Deploy Hook called from `ci.yml`.)
+**We don't support mixed versions.** This is a demo without real users, so a release may break the
+app for the few minutes until both sides are live, and an old tab until it's reloaded. Change both
+sides in one PR and leave out code for the previous version. If the project gets real users, make
+every change work with the previous version on the other side.
 
 ## Costs
 

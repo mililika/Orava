@@ -18,7 +18,7 @@
 
 import { categoryInfo } from './categories';
 import { basketOf, SPENDING_BASKETS } from './baskets';
-import { avg, median, monthLabel, sum, type MonthTotals } from './months';
+import { avg, median, monthLabel, netIncome, sum, type MonthTotals } from './months';
 
 /** Monthly savings goal used by Safe to spend: 10% of income. */
 export const SAVINGS_GOAL = 0.1;
@@ -58,8 +58,6 @@ export interface AheadMonth {
   monthName: string;
   /** e.g. "Christmas", "Summer trip", "Holiday pay"; null for a usual month. */
   title: string | null;
-  /** Category for the icon: the biggest bump, or null for a usual month. */
-  category: string | null;
   /** What last year's same month cost on top of usual, biggest first. */
   parts: AheadPart[];
   /** Sum of parts. */
@@ -94,7 +92,6 @@ export interface Ahead {
   free: number;
   /** Sum of the months' nets: below 0 means the 3 months cost more than they bring in. */
   total: number;
-  balance: number;
 }
 
 /** Event name for the month, only when its biggest bump fits the event. */
@@ -143,10 +140,9 @@ function bumpsOf(m: MonthTotals, usual: Record<string, number>): AheadPart[] {
     .sort((a, b) => b.extra - a.extra);
 }
 
-const netIncome = (m: MonthTotals) => m.income - m.sweptOut;
 const spendingOf = (m: MonthTotals, cats: string[]) => sum(cats.map((c) => m.byCategory[c] ?? 0));
 
-export function aheadOf(all: MonthTotals[], balance: number): Ahead {
+export function aheadOf(all: MonthTotals[]): Ahead {
   const full = all.slice(0, -1).slice(-WINDOW); // the current month is still running
   const cats = [...new Set(full.flatMap((m) => Object.keys(m.byCategory)))].filter((c) =>
     SPENDING_BASKETS.includes(basketOf(c, -1)),
@@ -190,7 +186,6 @@ export function aheadOf(all: MonthTotals[], balance: number): Ahead {
             ? 'Holiday pay'
             : 'Extra income'
           : null,
-      category: parts[0]?.category ?? null,
       parts,
       extra,
       extraIncome,
@@ -227,7 +222,6 @@ export function aheadOf(all: MonthTotals[], balance: number): Ahead {
     // Money borrowed from the balance for timing is put back from the later calm months.
     free: Math.max(0, sum(months.map((m) => m.net))),
     total: sum(months.map((m) => m.net)),
-    balance,
   };
 }
 
@@ -242,14 +236,12 @@ export interface AheadVerdict {
   title: string;
   /** Why, and what that leaves free to spend. */
   body: string;
-  /** ok: the 3 months pay for themselves; warn: they don't. */
-  tone: 'ok' | 'warn';
 }
 
 /** What the next 3 months mean for spending, in words. */
 export function aheadVerdict(a: Ahead): AheadVerdict {
   const last = a.months[a.months.length - 1]?.monthName ?? '';
-  const big = a.months.filter((m) => m.net < 0 && m.title).map((m) => m.title!);
+  const big = [...new Set(a.months.filter((m) => m.net < 0 && m.title).map((m) => m.title!))];
   const what = big.length ? list(big) : 'The coming months';
   const freeLine =
     round10(a.free) > 0
@@ -259,24 +251,22 @@ export function aheadVerdict(a: Ahead): AheadVerdict {
   if (a.total < 0) {
     const cut = -a.total / Math.max(1, a.months.length);
     return {
-      tone: 'warn',
-      title: `Negative end balance of ${money(a.total)} by the end of ${last}`,
+      title: `About ${money(a.total)} short by the end of ${last}`,
       body: `${what} will cost more than you bring in. Spend about ${money(cut)} a month less on flexible spending, or it comes out of your savings.`,
     };
   }
   if (a.short > 0 && round10(a.aside) > 0) {
     return {
-      tone: 'ok',
       title: `Keep ${money(a.aside)} aside in ${list(a.asideFrom)}`,
       body: `${what} will cost more than ${big.length === 1 ? 'that month leaves' : 'those months leave'}, so this money is already spoken for.${
         round10(a.fromBalance) > 0 ? ` ${money(a.fromBalance)} more comes from your balance.` : ''
       } ${freeLine}`,
     };
   }
-  if (a.short > 0) {
+  // A shortfall that rounds to nothing isn't worth planning for.
+  if (round10(a.fromBalance) > 0) {
     return {
-      tone: 'ok',
-      title: `${list(big)} comes first: use ${money(a.fromBalance)} of your balance`,
+      title: `${what} ${big.length === 1 ? 'comes' : 'come'} first: use ${money(a.fromBalance)} of your balance`,
       body: `Put it back from the calmer months after. ${freeLine}`,
     };
   }
@@ -284,13 +274,12 @@ export function aheadVerdict(a: Ahead): AheadVerdict {
     .filter((m) => m.extraIncome > 0)
     .map((m) => `${m.title} in ${m.monthName}`);
   return {
-    tone: 'ok',
     title: `About ${money(a.free / Math.max(1, a.months.length))} a month to spend freely`,
     body: `${
       income.length
         ? `${list(income)} helps, if it comes again like last year.`
         : big.length || a.months.some((m) => m.title)
-          ? 'The big months fit in what they leave.'
+          ? 'Your income covers the more expensive months too.'
           : 'Nothing big coming up.'
     } That's on top of your usual spending${a.usual.saving > 0 ? `, after your ${money(a.usual.saving)} monthly saving` : ''}.${
       a.hasHistory

@@ -2,8 +2,7 @@
 // Holds the account's transactions. Adding shows right away, is saved through the API, and is
 // undone if the server says no; on a demo profile it's never sent. Deleting only hides the row in this browser until a reload: the
 // demo logins are shared, so one visitor must not be able to wipe the data for everyone. Orava's
-// card on Home is Gemini's read of the month (orava/overview.ts), asked again whenever the
-// transactions change.
+// card on Home is its read of the month (orava/overview.ts), new whenever the transactions change.
 
 import { useCallback, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -45,6 +44,12 @@ const cents = (txs: Transaction[]) => txs.reduce((sum, t) => sum + Math.round(t.
 const label = (t: { merchant: string; amount: number }) =>
   `${t.merchant} ${t.amount > 0 ? '+' : ''}${eur(t.amount)}`;
 
+/** demo_steady → "Steady". */
+const accountName = (username: string) => {
+  const name = username.replace(/^demo_/, '');
+  return name.charAt(0).toUpperCase() + name.slice(1);
+};
+
 const errorMessage = (e: unknown) =>
   e instanceof ApiError ? e.message : 'Something went wrong. Try again.';
 
@@ -62,10 +67,12 @@ export function MainScreen({ account, onLogout }: { account: Account; onLogout: 
   );
   const balance = useMemo(() => (openingCents + cents(txs)) / 100, [openingCents, txs]);
   const report = useMemo(() => buildHealth(txs, balance), [txs, balance]);
-  // Gemini's overview of the newest month: asked once after login, then again each time a
-  // transaction is added or removed (cached per month, see orava/overview.ts).
+  // Orava's overview of the newest month, for the card on Home.
   const lastMonth = useMemo(() => monthRange(txs).last, [txs]);
-  const { overview, loading, message } = useOverview(lastMonth, txs, report.orava.message);
+  // Hidden rows, a demo visitor's own and ones still being saved: the server doesn't know them.
+  const [hides, setHides] = useState(false);
+  const synced = !hides && !txs.some((t) => isTemp(t) || t.id.startsWith(LOCAL_ID_PREFIX));
+  const { overview } = useOverview(lastMonth, txs, report, synced);
 
   // The server dates new transactions with the newest day in the data ("today"); this guess
   // only places the row until the server answers.
@@ -98,6 +105,7 @@ export function MainScreen({ account, onLogout }: { account: Account; onLogout: 
     // Wait for the save, or the server's copy would replace the hidden row when it answers.
     if (isTemp(t)) return show('Still saving. Try again in a moment.');
     setTxs((prev) => prev.filter((x) => x.id !== t.id));
+    setHides(true);
     show(`Hidden until you reload: ${label(t)}`);
   };
 
@@ -115,24 +123,28 @@ export function MainScreen({ account, onLogout }: { account: Account; onLogout: 
             orava={headerOrava}
           />
         ) : screen === 'health' ? (
-          <HealthScreen report={report} onBack={() => setScreen('home')} onError={show} />
+          <HealthScreen
+            report={report}
+            synced={synced}
+            onBack={() => setScreen('home')}
+            onError={show}
+          />
         ) : (
           <>
             <AppHeader
-              left={{ icon: 'lock', label: 'Sign out', onPress: onLogout }}
+              title={accountName(account.username)}
+              left={
+                isDemo()
+                  ? { icon: 'back', label: 'Accounts', onPress: onLogout, showLabel: true }
+                  : { icon: 'lock', label: 'Sign out', onPress: onLogout, showLabel: true }
+              }
               orava={headerOrava}
             />
             <HomeScreen
-              username={account.username}
               balance={balance}
               txs={txs}
-              orava={{
-                mood: report.orava.mood,
-                score: report.orava.score,
-                message,
-                thinking: loading,
-                insight: overview,
-              }}
+              report={report}
+              overview={overview}
               onOpenHealth={openHealth}
               onAdd={() => setScreen('add')}
               onDelete={remove}
