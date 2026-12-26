@@ -105,7 +105,7 @@ async function request<T>(
 /** Opens a demo profile in this browser; the calls after it are made as that profile. */
 export async function startDemo(profile: DemoProfile): Promise<void> {
   const body = { profile, visitorId: demoVisitorId() };
-  saveDemoSession(await request('POST', '/demo/session', DemoSessionResponse, body));
+  await saveDemoSession(await request('POST', '/demo/session', DemoSessionResponse, body));
 }
 
 /** The signed-in user's balance and transactions, newest first. 401 when signed out. */
