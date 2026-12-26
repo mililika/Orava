@@ -7,6 +7,7 @@ import type { HealthReport, Overview } from '@orava/core';
 
 import { Mascot } from '../orava/Mascot';
 import { MOODS } from '../orava/moods';
+import { waitingWords } from '../orava/overview';
 import { colors, radius, type } from '../theme';
 import { Icon } from './Icon';
 import { Text } from './Type';
@@ -23,6 +24,7 @@ export function OravaCard({
 }) {
   const { mood } = report.orava;
   const m = MOODS[mood];
+  const words = overview ?? waitingWords(report);
   return (
     <Pressable
       onPress={onOpen}
@@ -32,12 +34,8 @@ export function OravaCard({
     >
       <View style={s.top}>
         <View style={s.words}>
-          <Text style={s.headline}>
-            {overview?.headline ?? `Reading your ${report.thisMonth.name}…`}
-          </Text>
-          <Text style={s.detail}>
-            {overview?.detail ?? 'Orava is going through your transactions.'}
-          </Text>
+          <Text style={s.headline}>{words.headline}</Text>
+          <Text style={s.detail}>{words.detail}</Text>
         </View>
         <Mascot mood={mood} size={104} />
       </View>
@@ -62,7 +60,7 @@ const s = StyleSheet.create({
     paddingVertical: 12,
     paddingHorizontal: 16,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(20, 20, 20, 0.08)',
+    borderTopColor: colors.hairline,
   },
   nextText: { ...type.body, flex: 1, fontWeight: '700', color: colors.green },
 });

@@ -89,7 +89,7 @@ export type AiLimitDetails = z.infer<typeof AiLimitDetails>;
 export const ChatEvent = z.discriminatedUnion('type', [
   z.object({ type: z.literal('delta'), text: z.string() }),
   /** The whole reply, with a chart when one helps the answer. */
-  z.object({ type: z.literal('done'), text: z.string(), chart: ChartDto.nullable().optional() }),
+  z.object({ type: z.literal('done'), text: z.string(), chart: ChartDto.nullable() }),
   /** Failed after the stream started. Limits and "no AI" are checked before: JSON errors. */
   z.object({ type: z.literal('error'), code: z.literal('internal'), message: z.string() }),
 ]);

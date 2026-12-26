@@ -14,8 +14,6 @@ import type { User } from '../db/users.repository.js';
 export interface MonthContext {
   /** Changes whenever a transaction up to the month's end changes: the overview cache key. */
   signature: string;
-  /** The newest month in the data, still going on. */
-  latest: boolean;
   /** One of the newest months, which are the only ones with an AI overview. */
   hasOverview: boolean;
   /** The month's report, built on first use, so an overview cache hit doesn't build it. */
@@ -36,7 +34,6 @@ export class MonthContextService {
     let report: HealthReport | undefined;
     return {
       signature: signatureOf(txs, month),
-      latest: month === last,
       hasOverview: hasOverview(month, last),
       report: () => (report ??= reportForMonth(txs, balance, month)),
     };

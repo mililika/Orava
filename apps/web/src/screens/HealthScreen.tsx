@@ -36,7 +36,7 @@ import { Card, SectionHead } from '../components/ui';
 import { useAiBlocked } from '../lib/aiStatus';
 import { Mascot } from '../orava/Mascot';
 import { MOODS } from '../orava/moods';
-import { useOverview } from '../orava/overview';
+import { useOverview, waitingWords } from '../orava/overview';
 import { colors, eur, radius, type } from '../theme';
 
 export function HealthScreen({
@@ -64,6 +64,7 @@ export function HealthScreen({
   const chat = useRef<OravaChatHandle>(null);
   const canAsk = !useAiBlocked();
   const mood = MOODS[report.orava.mood];
+  const words = overview ?? waitingWords(report);
 
   return (
     <KeyboardAvoidingView style={s.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -73,13 +74,11 @@ export function HealthScreen({
           <MonthStepper month={month} first={first} last={last} onChange={setMonth} />
           <View style={s.verdict}>
             <Text role="heading" aria-level={1} style={s.headline}>
-              {overview?.headline ?? `Reading your ${report.thisMonth.name}…`}
+              {words.headline}
             </Text>
             <Mascot mood={report.orava.mood} size={116} />
           </View>
-          <Text style={s.detail}>
-            {overview?.detail ?? 'Orava is going through your transactions.'}
-          </Text>
+          <Text style={s.detail}>{words.detail}</Text>
           <ScoreRow report={report} />
         </View>
 
@@ -244,11 +243,11 @@ const s = StyleSheet.create({
   scoreText: { ...type.body, color: colors.ink },
   scoreValue: { fontWeight: '700' },
   scoreNote: { ...type.small, color: colors.ink2, marginTop: 6 },
-  meter: { height: 8, borderRadius: 4, backgroundColor: 'rgba(20, 20, 20, 0.1)' },
+  meter: { height: 8, borderRadius: 4, backgroundColor: colors.hairline },
   meterFill: { height: 8, borderRadius: 4 },
   body: { padding: 12, gap: 12, paddingBottom: 28 },
   action: { backgroundColor: colors.forest, borderRadius: radius.card, padding: 18, gap: 6 },
-  actionTitle: { ...type.heading, color: '#fff' },
+  actionTitle: { ...type.heading, color: colors.white },
   actionText: { ...type.body, color: colors.onForest },
   ask: {
     alignSelf: 'flex-start',
@@ -256,7 +255,7 @@ const s = StyleSheet.create({
     marginTop: 8,
     paddingHorizontal: 20,
     borderRadius: radius.pill,
-    backgroundColor: '#fff',
+    backgroundColor: colors.white,
     alignItems: 'center',
     justifyContent: 'center',
   },

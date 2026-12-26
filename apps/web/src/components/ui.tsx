@@ -32,27 +32,6 @@ export function Card({
   );
 }
 
-export function Pill({
-  title,
-  onPress,
-  variant = 'solid',
-}: {
-  title: string;
-  onPress: () => void;
-  variant?: 'solid' | 'outline';
-}) {
-  const outline = variant === 'outline';
-  return (
-    <Pressable
-      onPress={onPress}
-      role="button"
-      style={({ pressed }) => [s.pill, outline && s.pillOutline, pressed && { opacity: 0.75 }]}
-    >
-      <Text style={[s.pillText, outline && { color: colors.green }]}>{title}</Text>
-    </Pressable>
-  );
-}
-
 export function SectionHead({
   title,
   right,
@@ -86,16 +65,6 @@ export function SectionHead({
 const s = StyleSheet.create({
   card: { backgroundColor: colors.card, borderRadius: radius.card, padding: 16 },
   pressed: { backgroundColor: '#f6faf6' },
-  pill: {
-    backgroundColor: colors.green,
-    borderRadius: radius.pill,
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    borderWidth: 1.5,
-    borderColor: colors.green,
-  },
-  pillOutline: { backgroundColor: '#fff' },
-  pillText: { color: '#fff', fontSize: 14, fontWeight: '600' },
   secHead: {
     flexDirection: 'row',
     justifyContent: 'space-between',

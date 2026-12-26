@@ -18,7 +18,7 @@
 
 import { categoryInfo } from './categories';
 import { basketOf, SPENDING_BASKETS } from './baskets';
-import { avg, median, monthLabel, sum, type MonthTotals } from './months';
+import { avg, median, monthLabel, netIncome, sum, type MonthTotals } from './months';
 
 /** Monthly savings goal used by Safe to spend: 10% of income. */
 export const SAVINGS_GOAL = 0.1;
@@ -143,7 +143,6 @@ function bumpsOf(m: MonthTotals, usual: Record<string, number>): AheadPart[] {
     .sort((a, b) => b.extra - a.extra);
 }
 
-const netIncome = (m: MonthTotals) => m.income - m.sweptOut;
 const spendingOf = (m: MonthTotals, cats: string[]) => sum(cats.map((c) => m.byCategory[c] ?? 0));
 
 export function aheadOf(all: MonthTotals[], balance: number): Ahead {

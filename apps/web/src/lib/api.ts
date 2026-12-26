@@ -122,12 +122,8 @@ export function createTransaction(
 
 /** Orava's read of a month (Gemini, cached on the server until the month's data changes). */
 export async function getOverview(month: string): Promise<OverviewDto> {
-  const res = await send('GET', `/ai/overview?month=${encodeURIComponent(month)}`);
-  // Checked in production too: the web app and the API are deployed separately, so for a moment
-  // an older API can answer in another shape. Then Orava's built-in overview stands in.
-  const parsed = OverviewResponse.safeParse(await res.json());
-  if (!parsed.success) throw new ApiError(502, 'internal', 'The overview has the wrong shape.');
-  return parsed.data.overview;
+  const path = `/ai/overview?month=${encodeURIComponent(month)}`;
+  return (await request('GET', path, OverviewResponse)).overview;
 }
 
 /** Orava's answer, with a chart of the user's data when one helps. */
@@ -150,7 +146,7 @@ export async function streamChat(
   let reply: ChatReply | null = null;
   const onEvent = (event: ChatEvent) => {
     if (event.type === 'delta') onText(event.text);
-    else if (event.type === 'done') reply = { text: event.text, chart: event.chart ?? null };
+    else if (event.type === 'done') reply = { text: event.text, chart: event.chart };
     else throw new ApiError(502, 'internal', event.message);
   };
   // Each event is a "data: {json}" line followed by a blank line; one can span network chunks.

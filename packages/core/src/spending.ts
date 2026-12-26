@@ -1,8 +1,9 @@
-// Where a month's money went, one row per category, next to what that category usually costs. Pure.
+// Where a month's money went: its totals, and one row per category next to what that category
+// usually costs. Pure.
 
 import { categoryInfo } from './categories';
 import type { HealthReport } from './health';
-import { averageByCategory } from './months';
+import { averageByCategory, inAndOutOf, sum } from './months';
 
 /** Full months behind "usual". */
 const USUAL_MONTHS = 6;
@@ -27,6 +28,28 @@ export interface SpendRow {
   bursts: boolean;
   /** How far above usual, when it's worth mentioning; otherwise 0. */
   over: number;
+}
+
+/** The month's totals, as Money health shows them and as the AI quotes them. */
+export interface MonthFlow {
+  /** Income, minus money moved to another bank (unless `movedIsOut`). */
+  cameIn: number;
+  /** Spent so far plus `upcoming` (plus `moved` when `movedIsOut`). */
+  wentOut: number;
+  /** Of `wentOut`: regular payments that haven't left yet. */
+  upcoming: number;
+  /** Money moved to another bank. */
+  moved: number;
+  /** More was moved than came in, so it can't come off the income: it counts as going out. */
+  movedIsOut: boolean;
+}
+
+/** `cameIn` minus `wentOut` is always `thisMonth.left`. */
+export function monthFlow(rep: HealthReport): MonthFlow {
+  const { income, spent, groups } = rep.thisMonth;
+  const moved = groups.find((g) => g.key === 'moved')?.amount ?? 0;
+  const upcoming = sum(groups.map((g) => g.upcoming));
+  return { ...inAndOutOf(income, moved, spent + upcoming), upcoming, moved };
 }
 
 /** The month's spending by category, largest first. Money moved to another bank isn't spending. */

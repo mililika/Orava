@@ -289,7 +289,7 @@ const s = StyleSheet.create({
     fontWeight: '700',
     color: colors.ink,
   },
-  bar: { height: 10, borderRadius: 2, backgroundColor: '#eff3ef' },
+  bar: { height: 10, borderRadius: 2, backgroundColor: colors.chartTrack },
   fill: {
     position: 'absolute',
     left: 0,

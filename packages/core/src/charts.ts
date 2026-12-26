@@ -6,7 +6,7 @@
 import { BENCH, quintileOf } from './benchmarks';
 import { categoryInfo } from './categories';
 import type { HealthReport } from './health';
-import { averageByCategory, basketSums, monthLabel } from './months';
+import { averageByCategory, basketSums, inAndOutOf, monthLabel } from './months';
 import { spendRows } from './spending';
 
 /** What a series is about, so the app gives money in and money out the same colour everywhere. */
@@ -43,7 +43,7 @@ export interface ChartOption {
 const MONTHS = 6;
 const ROWS = 5;
 const CATEGORY = 'category:';
-/** Categories small enough to be noise don't get a chart of their own. */
+/** Smaller categories are noise, so the AI isn't offered a chart of them. */
 const MIN_CATEGORY_EUR = 20;
 
 const euros = (n: number) => Math.round(n);
@@ -112,17 +112,19 @@ const runningNote = (rep: HealthReport) =>
   isRunning(rep) ? `${rep.thisMonth.name} isn’t over yet.` : null;
 
 function inAndOut(rep: HealthReport): Chart {
-  const months = lastMonths(rep);
+  const months = lastMonths(rep).map((m) =>
+    inAndOutOf(m.income, m.sweptOut, basketSums(m.byCategory).spending),
+  );
   return {
     form: 'columns',
     title: 'Money in and out',
     labels: labelsOf(rep),
     series: [
-      { name: 'In', role: 'in', values: months.map((m) => euros(m.income - m.sweptOut)) },
+      { name: 'In', role: 'in', values: months.map((m) => euros(m.cameIn)) },
       {
         name: 'Out',
         role: 'out',
-        values: months.map((m) => euros(basketSums(m.byCategory).spending)),
+        values: months.map((m) => euros(m.wentOut)),
       },
     ],
     reference: null,
@@ -147,7 +149,9 @@ function balance(rep: HealthReport): Chart {
   };
 }
 
-function categoryChart(rep: HealthReport, category: string): Chart {
+/** One category's last months, whatever its size; null without at least two months. */
+export function categoryChart(rep: HealthReport, category: string): Chart | null {
+  if (rep.months.length < 2) return null;
   const usual = spendRows(rep).find((r) => r.category === category)?.usual;
   const before = rep.months.slice(-1 - MONTHS, -1);
   const value = usual ?? averageByCategory(before)[category] ?? 0;

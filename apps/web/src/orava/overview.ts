@@ -39,6 +39,12 @@ function load(month: string, key: string): Promise<Overview> {
   return p;
 }
 
+/** What to say while the AI is writing the overview. */
+export const waitingWords = (report: HealthReport): Pick<Overview, 'headline' | 'detail'> => ({
+  headline: `Reading your ${report.thisMonth.name}…`,
+  detail: 'Orava is going through your transactions.',
+});
+
 export interface OverviewState {
   /** Null only while the AI is writing it. */
   overview: Overview | null;

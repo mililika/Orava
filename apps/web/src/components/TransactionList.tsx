@@ -34,14 +34,11 @@ export function TransactionList({
     );
   }
 
-  const days: { date: string; items: Transaction[] }[] = [];
-  for (const t of txs) {
-    const last = days[days.length - 1];
-    if (last && last.date === t.date) last.items.push(t);
-    // Whole days only, so a day's total always matches the rows under it.
-    else if (days.reduce((n, d) => n + d.items.length, 0) >= count) break;
-    else days.push({ date: t.date, items: [t] });
-  }
+  const days = daysOf(txs, count);
+  // Days are shown whole, so more rows than `count` can be on screen.
+  const shown = rowsIn(days);
+  const all = shown >= txs.length;
+  const fitsOnePage = rowsIn(daysOf(txs, PAGE)) >= txs.length;
   const year = txs[0].date.slice(0, 4);
 
   return (
@@ -89,17 +86,38 @@ export function TransactionList({
           })}
         </View>
       ))}
-      {txs.length > PAGE && (
+      {!fitsOnePage && (
         <Pressable
-          onPress={() => setCount((c) => (c >= txs.length ? PAGE : c + PAGE * 2))}
+          onPress={() => setCount(all ? PAGE : shown + PAGE * 2)}
           style={({ pressed }) => [s.more, pressed && { opacity: 0.6 }]}
           role="button"
         >
-          <Text style={s.moreText}>{count >= txs.length ? 'Show less' : 'Show more'}</Text>
+          <Text style={s.moreText}>{all ? 'Show less' : 'Show more'}</Text>
         </Pressable>
       )}
     </Card>
   );
+}
+
+interface Day {
+  date: string;
+  items: Transaction[];
+}
+
+const rowsIn = (days: Day[]) => days.reduce((n, d) => n + d.items.length, 0);
+
+/** The newest days with at least `count` transactions. Whole days only, so totals match the rows. */
+function daysOf(txs: Transaction[], count: number): Day[] {
+  const days: Day[] = [];
+  let rows = 0;
+  for (const t of txs) {
+    const last = days[days.length - 1];
+    if (last && last.date === t.date) last.items.push(t);
+    else if (rows >= count) break;
+    else days.push({ date: t.date, items: [t] });
+    rows++;
+  }
+  return days;
 }
 
 const signed = (n: number) => `${n > 0 ? '+' : ''}${eur(n)}`;

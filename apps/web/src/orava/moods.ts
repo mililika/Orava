@@ -2,19 +2,13 @@
 
 import { MOOD_LABELS, type Mood } from '@orava/core';
 
-import { colors } from '../theme';
-
 /**
- * Display info for each mood: the words from @orava/core plus colors from the squirrel design.
- * `color` tints the speech bubble's name line; the label is always shown,
- * so color is never the only signal.
+ * Display info for each mood: the label from @orava/core, the mood's `color` and its background.
+ * The label is always shown, so colour is never the only signal.
  */
-export const MOODS: Record<
-  Mood,
-  { name: string; who: string; color: string; fg: string; bg: string }
-> = {
-  happy: { ...MOOD_LABELS.happy, color: '#2E9B5F', fg: colors.okInk, bg: '#cdeed7' },
-  okay: { ...MOOD_LABELS.okay, color: '#C98A2B', fg: '#5c420c', bg: '#fbe6ad' },
-  worried: { ...MOOD_LABELS.worried, color: '#D2652A', fg: colors.warnInk, bg: '#fcd8bb' },
-  alert: { ...MOOD_LABELS.alert, color: '#C8323A', fg: colors.neg, bg: '#f9cdc8' },
+export const MOODS: Record<Mood, { name: string; color: string; bg: string }> = {
+  happy: { ...MOOD_LABELS.happy, color: '#2E9B5F', bg: '#cdeed7' },
+  okay: { ...MOOD_LABELS.okay, color: '#C98A2B', bg: '#fbe6ad' },
+  worried: { ...MOOD_LABELS.worried, color: '#D2652A', bg: '#fcd8bb' },
+  alert: { ...MOOD_LABELS.alert, color: '#C8323A', bg: '#f9cdc8' },
 };

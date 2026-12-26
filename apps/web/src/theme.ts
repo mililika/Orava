@@ -5,22 +5,21 @@ export const colors = {
   card: '#ffffff',
   green: '#007843', // titles, pills, Pay button
   green2: '#00aa46', // active tab icon, positive accents
-  greenSoft: '#d9f2df',
   ink: '#141414',
   ink2: '#4a4f4b',
   faint: '#6b746d',
+  white: '#ffffff', // text and buttons on dark green
   line: '#e2e9e3',
+  hairline: 'rgba(20, 20, 20, 0.1)', // dividers and meter tracks on a mood colour
   warn: '#a8510a',
   warnBg: '#fff3e4',
-  warnInk: '#5c3006',
-  okBg: '#e6f6ea',
-  okInk: '#0f3d22',
   neg: '#b3261e',
   negBg: '#fde8e6',
   outside: '#dfe7e0', // around the phone frame on web
   night: '#1d2a21', // toasts and tooltips (white text)
   forest: '#00502f', // the sign-in screen and Orava's advice (white text)
   onForest: '#cfe6d8', // quieter text on forest
+  signIn: '#e07a2e', // the Sign in button
 
   // Money in and money out: the same two colours in every chart. Told apart by people who are
   // colour-blind too (checked), and always labelled.
@@ -28,17 +27,7 @@ export const colors = {
   moneyOut: '#e07a2e',
   moneyOutSoft: '#f7ddc8', // still to come
   chartLine: '#dfe6e0',
-
-  // Mascot
-  brown: '#b5733a',
-  tail: '#cf9150',
-  belly: '#f6e4c9',
-  eye: '#2a1a0e',
-  mouth: '#7a2e22',
-  cheek: '#f2a08a',
-  sweat: '#6ec6ff',
-  acorn: '#9a5a26',
-  acornCap: '#5e3816',
+  chartTrack: '#eff3ef', // behind a horizontal bar
 };
 
 export const radius = { card: 12, pill: 999 };

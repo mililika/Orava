@@ -75,7 +75,7 @@ export interface MonthGroup {
   label: string;
   amount: number;
   items: MonthItem[];
-  /** Of `amount`: regular payments not paid yet this month, already counted, shown dotted. */
+  /** Of `amount`: regular payments not paid yet this month, already counted, shown paler. */
   upcoming: number;
 }
 
@@ -117,9 +117,6 @@ export interface ThisMonth {
 export interface HealthReport {
   /** e.g. "September 2026". */
   period: string;
-  /** This month so far. */
-  income: number;
-  spending: number;
   balance: number;
   /** The month is over, so nothing is still to come in it. */
   finished: boolean;
@@ -172,14 +169,10 @@ export function buildHealth(
   const recurring = findRecurring(txs);
   const safe = safeToSpend(txs, months, recurring);
 
-  const thisMonthSpend = current ? sum(Object.values(current.byCategory)) : 0;
-
   const pace = paceOf(txs, months);
 
   return {
     period: current ? monthLabel(current.month) : 'This month',
-    income: current?.income ?? 0,
-    spending: thisMonthSpend,
     balance,
     finished,
     partial,

@@ -3,10 +3,11 @@ import { StyleSheet, View } from 'react-native';
 import { Text } from './Type';
 
 import type { Score } from '@orava/core';
+import { MOODS } from '../orava/moods';
 import { colors, type } from '../theme';
 
 const barColor = (share: number) =>
-  share >= 0.8 ? '#2E9B5F' : share >= 0.4 ? '#C98A2B' : '#D2652A';
+  (share >= 0.8 ? MOODS.happy : share >= 0.4 ? MOODS.okay : MOODS.worried).color;
 
 export function ScoreInfo({ score }: { score: Score }) {
   return (
@@ -48,12 +49,12 @@ const s = StyleSheet.create({
     gap: 5,
     paddingVertical: 9,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(20, 20, 20, 0.1)',
+    borderTopColor: colors.hairline,
   },
   row: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
   name: { ...type.body, flex: 1, fontWeight: '600', color: colors.ink },
   value: { ...type.body, fontWeight: '700', color: colors.ink },
   points: { ...type.small, color: colors.ink2, minWidth: 44, textAlign: 'right' },
-  track: { height: 6, borderRadius: 3, backgroundColor: 'rgba(20, 20, 20, 0.1)' },
+  track: { height: 6, borderRadius: 3, backgroundColor: colors.hairline },
   fill: { height: 6, borderRadius: 3 },
 });

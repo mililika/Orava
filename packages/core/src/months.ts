@@ -77,6 +77,25 @@ export function basketSums(byCategory: Record<string, number>): BasketSums {
   return s;
 }
 
+/** Income that stays here: without the money moved on to another bank. */
+export const netIncome = (m: MonthTotals) => m.income - m.sweptOut;
+
+/** What a month left over: net income minus spending. Below zero, more went out than came in. */
+export const leftOverOf = (m: MonthTotals) => netIncome(m) - basketSums(m.byCategory).spending;
+
+/**
+ * Money in against money out. Money moved to another bank comes off the income, unless more was
+ * moved than came in: then it counts as going out, so money in is never below zero.
+ */
+export function inAndOutOf(income: number, moved: number, spent: number) {
+  const movedIsOut = moved > income;
+  return {
+    cameIn: movedIsOut ? income : income - moved,
+    wentOut: movedIsOut ? spent + moved : spent,
+    movedIsOut,
+  };
+}
+
 export function averageByCategory(months: MonthTotals[]): Record<string, number> {
   const out: Record<string, number> = {};
   for (const m of months) {

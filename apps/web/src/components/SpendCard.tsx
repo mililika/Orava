@@ -1,15 +1,16 @@
 // "Where your money went": what came in against what went out, then one row per category, largest
 // first, with a mark at what it usually costs. Tap a row to see its last months. Numbers from
-// thisMonthOf() and spendRows() in @orava/core.
+// monthFlow() and spendRows() in @orava/core.
 
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import {
   type HealthReport,
-  chartOf,
+  type MonthFlow,
+  categoryChart,
   isRunning,
-  spendable,
+  monthFlow,
   type SpendRow,
   spendRows,
 } from '@orava/core';
@@ -35,11 +36,9 @@ export function SpendCard({ report }: { report: HealthReport }) {
   const shown = all ? rows : rows.slice(0, FIRST);
   const max = Math.max(1, ...rows.map((r) => Math.max(r.amount, r.usual ?? 0)));
 
-  const cameIn = spendable(report);
-  const upcoming = rows.reduce((sum, r) => sum + r.upcoming, 0);
-  const wentOut = m.spent + upcoming;
+  const flow = monthFlow(report);
+  const { cameIn, wentOut, upcoming } = flow;
   const most = Math.max(cameIn, wentOut, 1);
-  const moved = m.income - cameIn;
 
   return (
     <Card style={{ paddingHorizontal: 0, paddingVertical: 0 }}>
@@ -63,7 +62,7 @@ export function SpendCard({ report }: { report: HealthReport }) {
             {m.left < 0 ? `${euros(m.left)} more out than in` : `${euros(m.left)} left`}
             {m.invested > 0 ? `, ${euros(m.invested)} of it invested` : ''}
           </Text>
-          <Notes report={report} upcoming={upcoming} moved={moved} />
+          <Notes report={report} flow={flow} />
         </View>
       </View>
 
@@ -103,21 +102,23 @@ export function SpendCard({ report }: { report: HealthReport }) {
 }
 
 /** What else explains the totals: money moved on, bills still to come, and a daily limit. */
-function Notes({
-  report,
-  upcoming,
-  moved,
-}: {
-  report: HealthReport;
-  upcoming: number;
-  moved: number;
-}) {
+function Notes({ report, flow }: { report: HealthReport; flow: MonthFlow }) {
+  const { upcoming, moved, movedIsOut } = flow;
   const { safe } = report;
   const days = safe.daysLeft - 1;
+  // Regular investing above the goal is what limits the spending then, not the goal.
+  const investsMore = safe.goal > Math.max(0, safe.income * safe.goalRate) + 0.5;
+  const aim = investsMore
+    ? 'After your regular investing'
+    : `To still save ${Math.round(safe.goalRate * 100)}%`;
   return (
     <>
       {moved > 0 ? (
-        <Text style={s.note}>After {euros(moved)} moved to your other bank.</Text>
+        <Text style={s.note}>
+          {movedIsOut
+            ? `${euros(moved)} of what went out moved to your other bank.`
+            : `After ${euros(moved)} moved to your other bank.`}
+        </Text>
       ) : null}
       {upcoming > 0 ? (
         <Text style={s.note}>{euros(upcoming)} of regular payments are still to come.</Text>
@@ -125,8 +126,8 @@ function Notes({
       {isRunning(report) ? (
         <Text style={s.note}>
           {safe.left > 0
-            ? `To still save 10%, spend up to ${euros(safe.left / days)} a day for the next ${days} ${days === 1 ? 'day' : 'days'}.`
-            : 'To still save 10% this month, there is nothing left to spend.'}
+            ? `${aim}, spend up to ${euros(safe.perDayAfter)} a day for the next ${days} ${days === 1 ? 'day' : 'days'}.`
+            : `${aim}, there is nothing left to spend this month.`}
         </Text>
       ) : null}
     </>
@@ -146,7 +147,7 @@ function Row({
   open: boolean;
   onToggle: () => void;
 }) {
-  const chart = open ? chartOf(report, `category:${r.category}`) : null;
+  const chart = open ? categoryChart(report, r.category) : null;
   const note =
     r.upcoming > 0
       ? `${euros(r.upcoming)} due around the ${ordinal(r.dueDay ?? 1)}`

@@ -7,6 +7,7 @@ import {
   chartOf,
   eur,
   type HealthReport,
+  isRunning,
   monthName,
   monthsOverIncome,
   type Overview,
@@ -95,10 +96,8 @@ export function readOverview(json: string, rep: HealthReport): Overview {
 
 const title = (s: string) => plainText(s).replace(/\.$/, '');
 
-/** `latest`: the newest month in the data. */
-export function overviewPrompt(rep: HealthReport, month: string, latest: boolean): string {
-  const running = latest && rep.safe.daysLeft > 1;
-  const when = running
+export function overviewPrompt(rep: HealthReport, month: string): string {
+  const when = isRunning(rep)
     ? `${monthName(month)}, which has ${rep.safe.daysLeft - 1} days to go. Say "so far" when you give a total, and never compare it to a full month as if the month were over.`
     : `${monthName(month)}. The month is complete, so use the past tense.`;
   const { over, of, kept } = monthsOverIncome(rep);

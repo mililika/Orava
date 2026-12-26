@@ -4,11 +4,11 @@
 
 import { aheadVerdict } from './ahead';
 import { basketOf } from './baskets';
-import { type Chart, chartOf, isRunning } from './charts';
+import { categoryChart, type Chart, chartOf, isRunning } from './charts';
 import { eur } from './format';
 import type { HealthReport } from './health';
-import { basketSums, sum } from './months';
-import { type SpendRow, spendRows } from './spending';
+import { leftOverOf, sum } from './months';
+import { monthFlow, type SpendRow, spendRows } from './spending';
 
 export interface Insight {
   tone: 'good' | 'watch';
@@ -53,26 +53,19 @@ export function builtInOverview(rep: HealthReport): Overview {
 
 /** Income and spending so close that the gap itself says nothing. */
 export function brokeEven(rep: HealthReport): boolean {
-  const income = spendable(rep);
-  return income > 0 && Math.abs(rep.thisMonth.left) < income * EVEN;
+  const { cameIn, movedIsOut } = monthFlow(rep);
+  return !movedIsOut && cameIn > 0 && Math.abs(rep.thisMonth.left) < cameIn * EVEN;
 }
 
 /** Months in the 6-month charts that spent more than came in, a running month left out. */
 export function monthsOverIncome(rep: HealthReport): { over: number; of: number; kept: number } {
   const months = rep.months.slice(-6, isRunning(rep) ? -1 : undefined);
-  const nets = months.map((m) => m.income - m.sweptOut - basketSums(m.byCategory).spending);
+  const nets = months.map(leftOverOf);
   return { over: nets.filter((n) => n < 0).length, of: nets.length, kept: sum(nets) };
 }
 
-/** What comes in and stays: income minus money moved on to another bank. */
-export function spendable(rep: HealthReport): number {
-  const moved = rep.thisMonth.groups.find((g) => g.key === 'moved')?.amount ?? 0;
-  return rep.thisMonth.income - moved;
-}
-
 function headlineOf(rep: HealthReport): string {
-  const { left, name } = rep.thisMonth;
-  const income = spendable(rep);
+  const { income, left, name } = rep.thisMonth;
   const daysLeft = rep.safe.daysLeft - 1;
   if (rep.balance < 0) return `Your balance is ${e(rep.balance)} below zero`;
   if (income <= 0) return `Nothing came in during ${name}`;
@@ -80,7 +73,9 @@ function headlineOf(rep: HealthReport): string {
   if (left < 0) {
     return isRunning(rep)
       ? `You’re already ${e(left)} over ${name}’s income`
-      : `You spent ${e(left)} more than came in`;
+      : monthFlow(rep).movedIsOut
+        ? `${e(left)} more went out than came in`
+        : `You spent ${e(left)} more than came in`;
   }
   if (isRunning(rep)) {
     return `${e(left)} left with ${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} to go`;
@@ -150,7 +145,7 @@ function insightsOf(rep: HealthReport, top: SpendRow | undefined): Insight[] {
       tone: 'watch',
       title: `${top.name} ran ${e(top.over)} over`,
       text: `${e(top.amount)} in ${name}. Your average over the months before is ${e(top.usual ?? 0)}.`,
-      chart: chartOf(rep, `category:${top.category}`),
+      chart: categoryChart(rep, top.category),
     });
   }
 

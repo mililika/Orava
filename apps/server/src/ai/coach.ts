@@ -14,6 +14,8 @@ import {
   eur,
   type HealthReport,
   isRunning,
+  leftOverOf,
+  monthFlow,
   monthLabel,
   MOOD_LABELS,
   quintileOf,
@@ -137,11 +139,13 @@ export function coachContext(rep: HealthReport): string {
   const idlePeers = BENCH.idle[variant]?.all;
 
   const tm = rep.thisMonth;
+  const flow = monthFlow(rep);
   const rows = spendRows(rep);
   const thisMonth = today.slice(0, 7);
   const lastSix = months.slice(-6);
+  const lastSixCategories = [...new Set(lastSix.flatMap((m) => Object.keys(m.byCategory)))];
   const usualMonths = months.slice(-7, -1);
-  const leftOver = lastSix.map((m) => m.income - m.sweptOut - basketSums(m.byCategory).spending);
+  const leftOver = lastSix.map(leftOverOf);
   const fullMonths = isRunning(rep) ? leftOver.slice(0, -1) : leftOver;
   const paymentsIn = (category: string, month: string) =>
     rep.txs.filter((t) => t.category === category && t.amount < 0 && t.date.startsWith(month))
@@ -150,8 +154,16 @@ export function coachContext(rep: HealthReport): string {
     onScreen: {
       note: 'Exactly what the page shows now. Quote these as written; do not recompute or re-round.',
       score: `${rep.score.score}/100, ${MOOD_LABELS[rep.orava.mood].name}`,
-      moneyIn: `${eur(tm.income, 0)}${tm.expected ? ' (expected)' : ''}`,
-      moneyOut: eur(tm.spent, 0),
+      moneyIn: `${eur(flow.cameIn, 0)}${tm.expected ? ' (expected)' : ''}`,
+      moneyOut: eur(flow.wentOut, 0),
+      ...(flow.upcoming > 0 ? { ofMoneyOutStillToCome: eur(flow.upcoming, 0) } : {}),
+      ...(flow.moved > 0
+        ? {
+            [flow.movedIsOut
+              ? 'movedToOtherBank (included in moneyOut)'
+              : 'movedToOtherBank (already taken off moneyIn)']: eur(flow.moved, 0),
+          }
+        : {}),
       [tm.left < 0 ? 'spent more than came in by' : 'left over']: eur(Math.abs(tm.left), 0),
       ...(tm.invested > 0 ? { ofWhichInvested: eur(tm.invested, 0) } : {}),
       whereItWent: rows.map(
@@ -175,7 +187,7 @@ export function coachContext(rep: HealthReport): string {
       note: 'euros spent per category in each month, oldest first; the last one is the month on screen',
       months: lastSix.map((m) => monthLabel(m.month, 'short')),
       ...Object.fromEntries(
-        [...new Set(lastSix.flatMap((m) => Object.keys(m.byCategory)))].map((c) => [
+        lastSixCategories.map((c) => [
           categoryInfo(c).name,
           lastSix.map((m) => r(m.byCategory[c] ?? 0)),
         ]),
@@ -184,7 +196,7 @@ export function coachContext(rep: HealthReport): string {
     paymentsByMonth: {
       note: 'how many payments per category in the same months as categoryByMonth',
       ...Object.fromEntries(
-        [...new Set(lastSix.flatMap((m) => Object.keys(m.byCategory)))].map((c) => [
+        lastSixCategories.map((c) => [
           categoryInfo(c).name,
           lastSix.map((m) => paymentsIn(c, m.month)),
         ]),

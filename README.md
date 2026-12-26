@@ -14,8 +14,8 @@ This repo is a clickable prototype with three screens:
   what stands out (findings with a chart), regular payments, and the next three months. Ask Orava
   is pinned to the bottom and can answer with a chart.
 
-Orava floats over Home: drag it anywhere (it snaps to the nearest side), tap it to open
-Money health. It greets you on sign-in and speaks up when a new transaction changes its mood.
+Orava's card on Home shows the month's verdict and the one thing to do next; tap it to open
+Money health. Its mood follows the score, so it changes when a new transaction does.
 The sign-in screen opens one of five demo profiles in one tap, or takes an email and password.
 Demo profiles are read-only: what a visitor adds or deletes stays in their browser. There is no
 built-in or generated data.
@@ -97,12 +97,12 @@ apps/
       data/
         categories.ts           category icons and tints (the names come from @orava/core)
       screens/
-        MainScreen.tsx          tabs, added transactions, floating Orava
+        MainScreen.tsx          tabs, added and hidden transactions
         HomeScreen.tsx          balance + transaction list
         AddTransactionScreen.tsx  new expense / income
         HealthScreen.tsx        Money health
         LoginScreen.tsx         sign-in: demo profiles, email and password
-      components/               floating Orava, chat, charts, spending, lists, header, nav
+      components/               Orava's card, chat, charts, spending, lists, header, nav
       lib/                      API calls, sign-in, the AI limit events
       theme.ts                  S-mobiili colors, euro formatting
     public/                     index.html and the Public Sans font
@@ -125,7 +125,7 @@ packages/
       logic.ts                  ← Orava's mood and sentence from the score
       health.ts                 ← everything Money health shows (buildHealth, reportForMonth)
       overview.ts               ← the overview's shape, and the built-in one without AI
-      spending.ts               this month per category against its usual
+      spending.ts               this month's totals, and each category against its usual
       charts.ts                 ← the charts the AI can pick from, built from real transactions
       recurring.ts              regular payments detection
       ahead.ts                  coming up: what the next 3 months leave to spend (keep aside / free)

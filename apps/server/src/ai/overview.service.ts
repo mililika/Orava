@@ -55,7 +55,7 @@ export class OverviewService {
       const { text } = await this.limits.track(user, 'overview', () =>
         this.model.ask(
           coachSystem(report),
-          [{ role: 'user', text: overviewPrompt(report, month, ctx.latest) }],
+          [{ role: 'user', text: overviewPrompt(report, month) }],
           { schema: overviewSchema(report) },
         ),
       );
