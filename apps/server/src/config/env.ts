@@ -40,6 +40,16 @@ export const Env = z
     AI_HOURLY_LIMIT: z.coerce.number().int().min(0).default(30),
     // Gemini requests per UTC day across all users: the last line of defence for the bill.
     AI_DAILY_LIMIT: z.coerce.number().int().min(0).default(2000),
+    // Signs the demo visitors' tokens (`openssl rand -hex 32`). Optional: without it the demo is off.
+    DEMO_TOKEN_SECRET: z
+      .string()
+      .optional()
+      .transform((v) => v?.trim() || undefined)
+      .pipe(z.string().min(32).optional()),
+    // Gemini requests per demo visitor per rolling 24 hours.
+    AI_DEMO_VISITOR_LIMIT: z.coerce.number().int().min(0).default(15),
+    // Gemini requests per UTC day by all demo visitors together (part of AI_DAILY_LIMIT).
+    AI_DEMO_DAILY_LIMIT: z.coerce.number().int().min(0).default(150),
     LOG_LEVEL: z
       .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
       .default('info'),

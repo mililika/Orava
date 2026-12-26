@@ -15,8 +15,6 @@ export type Basket = 'income' | 'fixed' | 'needs' | 'surprises' | 'slips' | 'inv
 
 export interface OravaState {
   mood: Mood;
-  /** 0–100, higher is healthier. Null when the account is not the customer's main bank. */
-  score: number | null;
   /** One short sentence Orava says. */
   message: string;
   /** Why this mood was picked, in plain words. */

@@ -1,13 +1,14 @@
-import { Injectable } from '@nestjs/common';
-import { OverviewDto } from '@orava/contracts';
+import { Injectable, NotFoundException } from '@nestjs/common';
+import type { OverviewDto } from '@orava/contracts';
+import { OVERVIEW_MONTHS } from '@orava/core';
 
 import type { User } from '../db/users.repository.js';
 import { AiLimitsService } from './ai-limits.service.js';
 import { aiUnavailable } from './ai-unavailable.js';
-import { plainText } from './coach.js';
+import { coachSystem } from './coach.js';
 import { GeminiService } from './gemini.service.js';
 import { MonthContextService } from './month-context.service.js';
-import { OVERVIEW_SCHEMA, overviewPrompt } from './overview.js';
+import { overviewPrompt, overviewSchema, readOverview } from './overview.js';
 
 /** Most overviews kept in memory; the least recently used goes first. */
 const MAX_CACHED = 5000;
@@ -34,6 +35,9 @@ export class OverviewService {
     // Without a model nothing is ever cached, so there's no point loading the month.
     if (!this.model.available) throw aiUnavailable();
     const ctx = await this.months.load(user, month);
+    if (!ctx.hasOverview) {
+      throw new NotFoundException(`Orava only sums up the newest ${OVERVIEW_MONTHS} months.`);
+    }
     const key = `${user.id}|${month}`;
     const hit = this.cache.get(key);
     if (hit?.signature === ctx.signature) {
@@ -46,22 +50,16 @@ export class OverviewService {
     const pending = this.inflight.get(flightKey);
     if (pending) return pending;
 
-    this.limits.take(user, 'overview');
     const request = (async () => {
-      const raw = await this.model.ask(
-        ctx.system(),
-        [{ role: 'user', text: overviewPrompt(month, ctx.latest) }],
-        { schema: OVERVIEW_SCHEMA },
+      const report = ctx.report();
+      const { text } = await this.limits.track(user, 'overview', () =>
+        this.model.ask(
+          coachSystem(report),
+          [{ role: 'user', text: overviewPrompt(report, month) }],
+          { schema: overviewSchema(report) },
+        ),
       );
-      // A reply in the wrong shape is Gemini's fault, not the request's: a plain Error (500).
-      const parsed = OverviewDto.safeParse(JSON.parse(raw));
-      if (!parsed.success) throw new Error('Gemini’s overview reply has the wrong shape.');
-      const reply = parsed.data;
-      const overview = {
-        summary: plainText(reply.summary),
-        good: plainText(reply.good),
-        bad: plainText(reply.bad),
-      };
+      const overview = readOverview(text, report);
       this.cache.delete(key);
       this.cache.set(key, { signature: ctx.signature, overview });
       if (this.cache.size > MAX_CACHED) this.cache.delete(this.cache.keys().next().value!);

@@ -3,6 +3,7 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 
 import { AppConfig } from '../config/app-config.js';
+import { AiRequestsRepository } from './ai-requests.repository.js';
 import { DB, type Db } from './db.js';
 import { DbHealth } from './db-health.js';
 import * as schema from './schema.js';
@@ -30,9 +31,10 @@ import { UsersRepository } from './users.repository.js';
     DbHealth,
     UsersRepository,
     TransactionsRepository,
+    AiRequestsRepository,
   ],
   // Not DB itself: outside src/db/, code goes through repositories, never Drizzle.
-  exports: [DbHealth, UsersRepository, TransactionsRepository],
+  exports: [DbHealth, UsersRepository, TransactionsRepository, AiRequestsRepository],
 })
 export class DbModule implements OnApplicationShutdown {
   private readonly logger = new Logger(DbModule.name);

@@ -9,14 +9,16 @@ This repo is a clickable prototype with three screens:
 - **Home**: account balance, money in/out this month, transactions by day, and a
   "New transaction" button.
 - **New transaction**: expense or income, amount, category grid, optional description.
-- **Money health**: Orava's verdict and a 0–100 score (tap ⓘ to see how it's calculated),
-  three key numbers (safe to spend, left over, piggy bank), where money goes with a what-if
-  (type a planned cost, see the score and a 12-month balance line), regular payments, and coming
-  up (what the next months may cost, from the same months last year). Ask Orava is pinned to the bottom.
+- **Money health**: Orava's verdict on the month and a 0–100 score (tap ⓘ to see how it's
+  calculated), the one thing to do next, where the money went (each category against its usual),
+  what stands out (findings with a chart), regular payments, and the next three months. Ask Orava
+  is pinned to the bottom and can answer with a chart.
 
-Orava floats over Home: drag it anywhere (it snaps to the nearest side), tap it to open
-Money health. It greets you on sign-in and speaks up when a new transaction changes its mood.
-Everything is behind the sign-in screen: there is no built-in or generated data.
+Orava's card on Home shows the month's verdict and the one thing to do next; tap it to open
+Money health. Its mood follows the score, so it changes when a new transaction does.
+The sign-in screen opens one of five demo profiles in one tap, or takes an email and password.
+Demo profiles are read-only: what a visitor adds or deletes stays in their browser. There is no
+built-in or generated data.
 
 ## Run it
 
@@ -46,8 +48,8 @@ Every command below runs from the repo root. Stop any of them with **Ctrl+C**.
 2. Start the API: `npm run dev:server`. It listens on http://localhost:8080; check it with
    `curl localhost:8080/api/health` (→ `{"ok":true}`, or 503 if the database can't be reached). It refuses to start if a var in `.env`
    is missing or invalid, and names it.
-3. In a second terminal, start the web app: `npm run web` (http://localhost:8081). Sign in as
-   the public `demo_solid@demo.de` login (its password is set by the owner in Supabase Auth). The web app calls the API at http://localhost:8080
+3. In a second terminal, start the web app: `npm run web` (http://localhost:8081). Pick a
+   demo profile (needs `DEMO_TOKEN_SECRET` in `apps/server/.env`, see `.env.example`). The web app calls the API at http://localhost:8080
    unless `EXPO_PUBLIC_API_URL` says otherwise.
 
 `npm run docker:server` builds the API's Docker image and runs it with the same `.env` on port 8080.
@@ -91,18 +93,19 @@ apps/
       orava/
         Mascot.tsx              the squirrel in 4 moods (SVG + animations)
         moods.ts                mood colors (the names come from @orava/core)
-        overview.ts             ← the month overview for the Orava card, from the API
+        overview.ts             ← the month overview: from the API, else the built-in one
       data/
         categories.ts           category icons and tints (the names come from @orava/core)
       screens/
-        MainScreen.tsx          tabs, added transactions, floating Orava
+        MainScreen.tsx          tabs, added and hidden transactions
         HomeScreen.tsx          balance + transaction list
         AddTransactionScreen.tsx  new expense / income
         HealthScreen.tsx        Money health
-        LoginScreen.tsx         sign-in
-      components/               floating Orava, speech bubble, chart, list, header, nav
+        LoginScreen.tsx         sign-in: demo profiles, email and password
+      components/               Orava's card, chat, charts, spending, lists, header, nav
       lib/                      API calls, sign-in, the AI limit events
       theme.ts                  S-mobiili colors, euro formatting
+    public/                     index.html and the Public Sans font
   server/                       the NestJS API, @orava/server (everything under /api)
     src/
       main.ts                   bootstrap: prefix, helmet, CORS, body limit
@@ -121,9 +124,12 @@ packages/
       score.ts                  ← the 5-pillar Money health score
       logic.ts                  ← Orava's mood and sentence from the score
       health.ts                 ← everything Money health shows (buildHealth, reportForMonth)
+      overview.ts               ← the overview's shape, and the built-in one without AI
+      spending.ts               this month's totals, and each category against its usual
+      charts.ts                 ← the charts the AI can pick from, built from real transactions
       recurring.ts              regular payments detection
       ahead.ts                  coming up: what the next 3 months leave to spend (keep aside / free)
-      growth.ts                 idle money (the Idle money tile and the chat)
+      growth.ts                 idle money (the built-in overview and the chat)
       categories.ts             category names, money in/out, transaction types
       moods.ts                  mood names
       signature.ts              fingerprint of a month's data (overview cache key)
@@ -182,24 +188,29 @@ below zero (25), cushion of 2 months of this account's spending (20), money at w
 money ≤ 2 months full, ≥ 12 months none). Same 0–100 scale and moods.
 
 **Idle money** (everyone, `packages/core/src/growth.ts`): the lowest balance of the last 3 months above
-a 2-month spending cushion. Spending accounts show it as a tile; Ask Orava ("Is my money
+a 2-month spending cushion. The built-in overview suggests moving it when nothing is more urgent; Ask Orava ("Is my money
 working?") gives a 10-year comparison in today's euros: current account 0.37%, savings deposit
 2.57% (Bank of Finland), world equities 3.5% after inflation (UBS Yearbook 2025), inflation 2.5%
 (Statistics Finland).
 
 ### Orava's words come from Gemini (`apps/server/src/ai/`)
 
-The Orava card on Home and the Money health hero show Gemini's read of the month: one short
-sentence, a "Good" line and a "Watch" line. There are no hardcoded reactions: every time a
-transaction is added or removed, Gemini looks at the whole state again (score, tiles, where money
-goes, the last 6 months of transactions, peers and Finnish benchmarks). The server builds that
-context from its own data and calls Gemini; the browser only sends a month and the chat messages,
+The Orava card on Home and the top of Money health show Gemini's read of the month: a headline, what
+caused it, one action, 2 or 3 findings and a few questions to ask next. Gemini sees the whole state
+(score, each category against its usual, the last 6 months of transactions, peers and Finnish
+benchmarks). It never sends chart numbers: it picks a chart by id from a list, and
+`packages/core/src/charts.ts` draws it from the real transactions, in the chat too. The server builds
+that context from its own data and calls Gemini; the browser only sends a month and the chat messages,
 and never sees the key or the prompt. Overviews are cached on the server per month, so a month is
-only asked again when its transactions change. Ask Orava (the chat at the bottom of Money health)
-streams its answers from the same context. Each user gets 30 AI requests an hour by default
-(`users.ai_hourly_limit` overrides it). The model is Gemini 3.8 Flash; when it's rate-limited
+only asked again when its transactions change. Only the newest 3 months get one (`OVERVIEW_MONTHS`);
+older months show the built-in overview (`packages/core/src/overview.ts`), so stepping back doesn't use
+AI requests. So does a month with changes that exist only in the browser (demo profiles). Ask Orava (the chat at the bottom of Money health)
+streams its answers from the same context. Each signed-in user gets 30 AI requests an hour by
+default (`users.ai_hourly_limit` overrides it). A demo visitor gets 15 a day
+(`AI_DEMO_VISITOR_LIMIT`), and all demo visitors together 150 a day (`AI_DEMO_DAILY_LIMIT`). Every
+request is a row in `ai_requests`, with its model and token counts; the limits count those rows. The model is Gemini 3.8 Flash; when it's rate-limited
 or overloaded, the request goes to Gemini 3.5 Flash Lite instead. Set `GEMINI_API_KEY` in `apps/server/.env` (see
-`.env.example`); without it, Orava uses its built-in sentences and the chat input is grayed out with a
+`.env.example`); without it, Orava uses the built-in overview and the chat input is grayed out with a
 "No Gemini connection" warning (the same as when the AI limit is reached).
 
 "Discretionary spending" = restaurants, fast food, lifestyle, entertainment, travel.

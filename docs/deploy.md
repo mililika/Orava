@@ -13,11 +13,17 @@ Both use the same Supabase database, the same secrets and the same runtime ident
 Both use `GEMINI_MODEL=gemini-3.5-flash-lite` and `GEMINI_FALLBACK_MODEL=gemini-3.1-flash-lite`
 (cheapest models that fit; change with `--update-env-vars`, no rebuild, try on staging first).
 
+The AI limits count rows in the shared `ai_requests` table, so staging and production use up the
+same daily counts, each against its own limit.
+
 **Flow:** feature branch → PR into `staging` → merge deploys staging → test → PR `staging` →
 `main` → merge deploys production.
 
-**To do:** set `WEB_ORIGIN` on both services once the web app is on Vercel (now
-`http://localhost:8081` as a placeholder).
+`WEB_ORIGIN` (CORS allow-list) is the Vercel address of the same environment: production
+`https://orava-theta.vercel.app,https://orava-mililikas-projects.vercel.app`, staging
+`https://orava-git-staging-mililikas-projects.vercel.app`. The browser calls `/api` on its own
+origin through Vercel's rewrite, so CORS is only a second line here. A comma inside the value
+needs gcloud's `^|^` prefix: `--update-env-vars '^|^WEB_ORIGIN=https://a,https://b'`.
 
 ## How a deploy works (CD)
 
@@ -51,25 +57,25 @@ login as `github-deployer`. PRs, forks and other branches can't deploy.
 
 ## The pieces
 
-| Piece            | Name                                                 | Role                                                                      |
-| ---------------- | ---------------------------------------------------- | ------------------------------------------------------------------------- |
-| Project          | `gen-lang-client-0416495995` ("Orava Junction 2026") | Holds everything below, plus the Gemini API key                           |
-| Region           | `europe-north1` (Finland)                            | Close to the Supabase database                                            |
-| Registry         | `orava` (Artifact Registry)                          | Images `orava-api` and `orava-api-staging`; keeps the newest 5 of each    |
-| Runtime identity | `orava-api@…`                                        | What the running API acts as; can only read the two secrets               |
-| Deploy identity  | `github-deployer@…`                                  | What GitHub acts as; can push images and deploy the two services, no more |
-| Identity pool    | `github` / provider `github-orava`                   | Lets GitHub Actions (this repo, main/staging) log in as `github-deployer` |
-| Secrets          | `database-url`, `gemini-api-key`                     | Injected as `DATABASE_URL` and `GEMINI_API_KEY` at container start        |
+| Piece            | Name                                                  | Role                                                                                    |
+| ---------------- | ----------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| Project          | `gen-lang-client-0416495995` ("Orava Junction 2026")  | Holds everything below, plus the Gemini API key                                         |
+| Region           | `europe-north1` (Finland)                             | Close to the Supabase database                                                          |
+| Registry         | `orava` (Artifact Registry)                           | Images `orava-api` and `orava-api-staging`; keeps the newest 5 of each                  |
+| Runtime identity | `orava-api@…`                                         | What the running API acts as; can only read the three secrets                           |
+| Deploy identity  | `github-deployer@…`                                   | What GitHub acts as; can push images and deploy the two services, no more               |
+| Identity pool    | `github` / provider `github-orava`                    | Lets GitHub Actions (this repo, main/staging) log in as `github-deployer`               |
+| Secrets          | `database-url`, `gemini-api-key`, `demo-token-secret` | Injected as `DATABASE_URL`, `GEMINI_API_KEY` and `DEMO_TOKEN_SECRET` at container start |
 
 Who may do what:
 
-| Who                          | Role                           | On                               |
-| ---------------------------- | ------------------------------ | -------------------------------- |
-| GitHub (this repo, via pool) | `iam.workloadIdentityUser`     | `github-deployer`                |
-| `github-deployer`            | `artifactregistry.writer`      | registry `orava`                 |
-| `github-deployer`            | `run.developer`                | `orava-api`, `orava-api-staging` |
-| `github-deployer`            | `iam.serviceAccountUser`       | `orava-api` (to launch as it)    |
-| `orava-api`                  | `secretmanager.secretAccessor` | `database-url`, `gemini-api-key` |
+| Who                          | Role                           | On                                                    |
+| ---------------------------- | ------------------------------ | ----------------------------------------------------- |
+| GitHub (this repo, via pool) | `iam.workloadIdentityUser`     | `github-deployer`                                     |
+| `github-deployer`            | `artifactregistry.writer`      | registry `orava`                                      |
+| `github-deployer`            | `run.developer`                | `orava-api`, `orava-api-staging`                      |
+| `github-deployer`            | `iam.serviceAccountUser`       | `orava-api` (to launch as it)                         |
+| `orava-api`                  | `secretmanager.secretAccessor` | `database-url`, `gemini-api-key`, `demo-token-secret` |
 
 Nothing secret is in the image, the repo or the workflow: `.dockerignore` excludes `.env` files,
 and the deployer can't read secrets (Cloud Run reads them as the runtime identity).
@@ -100,7 +106,7 @@ gcloud artifacts repositories set-cleanup-policies orava --location=$R --no-dry-
 
 # Runtime identity + secrets (values are added separately, see below)
 gcloud iam service-accounts create orava-api --display-name="Orava API runtime"
-for s in database-url gemini-api-key; do
+for s in database-url gemini-api-key demo-token-secret; do
   gcloud secrets create $s --replication-policy=automatic
   gcloud secrets add-iam-policy-binding $s --member="serviceAccount:$RT" \
     --role=roles/secretmanager.secretAccessor
@@ -136,7 +142,7 @@ staging the same with `orava-api-staging`, `--max-instances 1` and `AI_DAILY_LIM
 gcloud run deploy orava-api --image $REG/orava-api:<tag> --region $R \
   --service-account $RT --allow-unauthenticated \
   --min-instances 0 --max-instances 2 \
-  --set-secrets DATABASE_URL=database-url:latest,GEMINI_API_KEY=gemini-api-key:latest \
+  --set-secrets DATABASE_URL=database-url:latest,GEMINI_API_KEY=gemini-api-key:latest,DEMO_TOKEN_SECRET=demo-token-secret:latest \
   --set-env-vars NODE_ENV=production,SUPABASE_URL=https://<project-ref>.supabase.co,WEB_ORIGIN=<web app URL> \
   --startup-probe httpGet.path=/api/health
 ```
@@ -156,6 +162,19 @@ gcloud run services update orava-api --region $R --update-env-vars WEB_ORIGIN=ht
 # Secret: copy the value to the clipboard first, so it never shows on screen or in shell history
 pbpaste | gcloud secrets versions add database-url --data-file=-
 gcloud run services update orava-api --region $R   # new revision reads the new value
+```
+
+### Turn on the demo profiles (once)
+
+`DEMO_TOKEN_SECRET` signs the demo visitors' tokens; without it the picker says the demo isn't
+available. Changing it ends every open demo session. The `ai_requests` table must exist first
+(`apps/server/sql/ai_requests.sql`).
+
+```bash
+openssl rand -hex 32 | tr -d '\n' | gcloud secrets create demo-token-secret --replication-policy=automatic --data-file=-
+gcloud secrets add-iam-policy-binding demo-token-secret --member="serviceAccount:$RT" --role=roles/secretmanager.secretAccessor
+gcloud run services update orava-api-staging --region $R --update-secrets DEMO_TOKEN_SECRET=demo-token-secret:latest
+gcloud run services update orava-api --region $R --update-secrets DEMO_TOKEN_SECRET=demo-token-secret:latest
 ```
 
 ### Check, inspect, roll back
@@ -215,19 +234,12 @@ values are baked in at build time.
 
 The web app (Vercel) and the API (Cloud Run) deploy separately, so for a while they run different
 versions: a new web app usually goes live minutes before its API, and a browser tab opened before
-a release keeps running the old web app against the new API for hours. Deploy order can't fix the
-second case, so **every change must work with the previous version on the other side**:
+a release keeps running the old web app against the new API for hours.
 
-- **Safe in one release:** adding a response field, adding an optional request field, adding an
-  endpoint (the web app starts calling it in a later release). Contracts aren't `.strict()`, so
-  zod drops fields it doesn't know.
-- **Takes two releases** (expand, then contract): making a request field required (optional
-  first), renaming or removing a response field (send both, switch the web app, then drop the
-  old one), removing an endpoint (stop calling it first).
-
-Before each `staging` → `main` PR, ask: would the old web app work with the new API, and the new
-web app with the old API? If not, split the change. (Not chosen for now: making Vercel deploy
-only after the API job, via a Deploy Hook called from `ci.yml`.)
+**We don't support mixed versions.** This is a demo without real users, so a release may break the
+app for the few minutes until both sides are live, and an old tab until it's reloaded. Change both
+sides in one PR and leave out code for the previous version. If the project gets real users, make
+every change work with the previous version on the other side.
 
 ## Costs
 

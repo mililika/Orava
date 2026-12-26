@@ -75,6 +75,35 @@ export const transactions = pgTable(
   ],
 );
 
+/** One row per Gemini request: what the AI limits count, and the token use. */
+export const aiRequests = pgTable(
+  'ai_requests',
+  {
+    id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+    /** Whose data was asked about; for a demo visitor, the demo profile. */
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** The demo visitor's random browser id; null for a normal sign-in. */
+    visitorId: uuid('visitor_id'),
+    kind: text('kind', { enum: ['overview', 'chat'] }).notNull(),
+    status: text('status', { enum: ['started', 'ok', 'error'] })
+      .notNull()
+      .default('started'),
+    /** The model that answered. */
+    model: text('model'),
+    inputTokens: integer('input_tokens'),
+    /** Thinking included. */
+    outputTokens: integer('output_tokens'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('ai_requests_created_at_idx').on(t.createdAt.desc()),
+    check('ai_requests_kind_check', sql`${t.kind} in ('overview', 'chat')`),
+    check('ai_requests_status_check', sql`${t.status} in ('started', 'ok', 'error')`),
+  ],
+);
+
 /**
  * Supabase Auth's own sessions table (`auth.sessions`), not one of ours: only read, to check that
  * an access token's session hasn't been signed out (AuthGuard). Only the columns we read.

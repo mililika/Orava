@@ -6,18 +6,41 @@ import { z } from 'zod';
 
 import { Month } from './common';
 
-/** `GET /api/ai/overview?month=YYYY-MM`. */
+/** `GET /api/ai/overview?month=YYYY-MM`. Only the newest 3 months in the data; 404 for older ones. */
 export const OverviewQuery = z.object({ month: Month });
 export type OverviewQuery = z.infer<typeof OverviewQuery>;
 
-/** Gemini's read of a month for the Orava card. Also the schema its JSON reply is checked with. */
+/** @orava/core's `Chart`: always built from the user's own transactions, never by the AI. */
+export const ChartDto = z.object({
+  form: z.enum(['columns', 'line', 'bars']),
+  title: z.string(),
+  labels: z.array(z.string()),
+  series: z.array(
+    z.object({
+      name: z.string(),
+      role: z.enum(['in', 'out', 'balance', 'compare']),
+      values: z.array(z.number()),
+    }),
+  ),
+  reference: z.object({ label: z.string(), value: z.number() }).nullable(),
+  note: z.string().nullable(),
+});
+export type ChartDto = z.infer<typeof ChartDto>;
+
+/** @orava/core's `Overview`: Orava's read of a month, written by the AI. */
 export const OverviewDto = z.object({
-  /** One short sentence: how the month looks. */
-  summary: z.string(),
-  /** The best thing, with a number. */
-  good: z.string(),
-  /** The biggest problem or risk, with a fix. */
-  bad: z.string(),
+  headline: z.string().min(1),
+  detail: z.string(),
+  action: z.object({ title: z.string(), text: z.string() }),
+  insights: z.array(
+    z.object({
+      tone: z.enum(['good', 'watch']),
+      title: z.string(),
+      text: z.string(),
+      chart: ChartDto.nullable(),
+    }),
+  ),
+  questions: z.array(z.string()),
 });
 export type OverviewDto = z.infer<typeof OverviewDto>;
 
@@ -48,8 +71,9 @@ export const ChatRequest = z.object({
 export type ChatRequest = z.infer<typeof ChatRequest>;
 
 /**
- * `details` of a 429 `ai_limit` error (in the usual ApiErrorBody, next to a readable `message`). `limit` is the user's hourly limit, or null when the
- * server's daily cap across all users was hit.
+ * `details` of a 429 `ai_limit` error (in the usual ApiErrorBody, next to a readable `message`).
+ * `limit` is the user's hourly
+ * limit or the demo visitor's daily one, or null when a daily cap shared by everyone was hit.
  */
 export const AiLimitDetails = z.object({
   /** When the next request is allowed, ms since epoch. */
@@ -64,7 +88,8 @@ export type AiLimitDetails = z.infer<typeof AiLimitDetails>;
  */
 export const ChatEvent = z.discriminatedUnion('type', [
   z.object({ type: z.literal('delta'), text: z.string() }),
-  z.object({ type: z.literal('done'), text: z.string() }),
+  /** The whole reply, with a chart when one helps the answer. */
+  z.object({ type: z.literal('done'), text: z.string(), chart: ChartDto.nullable() }),
   /** Failed after the stream started. Limits and "no AI" are checked before: JSON errors. */
   z.object({ type: z.literal('error'), code: z.literal('internal'), message: z.string() }),
 ]);

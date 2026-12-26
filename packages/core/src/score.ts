@@ -10,7 +10,7 @@
 //           account: within what stays, never below zero, cushion, money at work.
 
 import { BENCH, betterThan, type PillarDef, type Variant } from './benchmarks';
-import { basketSums, sum, type MonthTotals, type Multipliers } from './months';
+import { basketSums, sum, type MonthTotals } from './months';
 import type { Mood } from './types';
 
 export const WINDOW = 3;
@@ -34,9 +34,6 @@ export interface Score {
   betterThan: number;
   /** The months measured, oldest first. */
   months: string[];
-  income: number;
-  spending: number;
-  invested: number;
   /** Lowest balance over the window: money that never left the account. */
   floor: number;
   /** Floor above a 2-month spending cushion: money that just lies there. */
@@ -93,24 +90,15 @@ export function moodFor(score: number, balance: number): Mood {
 export const CUSHION_MONTHS = 2;
 
 /**
- * Score of the last `WINDOW` months. With `mult`, spending per category is scaled
- * ("what if I spent 20% less on restaurants") and the money saved is added to the balance
- * month by month, as it would have stayed on the account.
+ * Score of the last `WINDOW` months.
  */
-export function scoreOf(
-  all: MonthTotals[],
-  balance: number,
-  mult: Multipliers = {},
-  variant: Variant = 'main',
-): Score {
+export function scoreOf(all: MonthTotals[], balance: number, variant: Variant = 'main'): Score {
   const months = all.slice(-WINDOW);
-  let saved = 0;
-  const rows = months.map((m) => {
-    const base = basketSums(m.byCategory);
-    const now = basketSums(m.byCategory, mult);
-    saved += base.spending - now.spending;
-    return { m, b: now, end: m.endBalance + saved, low: m.lowBalance + saved };
-  });
+  const rows = months.map((m) => ({
+    b: basketSums(m.byCategory),
+    end: m.endBalance,
+    low: m.lowBalance,
+  }));
 
   const income = sum(months.map((m) => m.income));
   const spending = sum(rows.map((r) => r.b.spending));
@@ -153,13 +141,10 @@ export function scoreOf(
   return {
     variant,
     score,
-    mood: moodFor(score, balance + saved),
+    mood: moodFor(score, balance),
     pillars,
     betterThan: betterThan(score, variant),
     months: months.map((m) => m.month),
-    income,
-    spending,
-    invested,
     floor,
     idle,
     perMonth: {

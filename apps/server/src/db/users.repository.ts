@@ -12,6 +12,8 @@ export interface User {
   openingBalance: number;
   /** Gemini requests per hour; null = the server's default. */
   aiHourlyLimit: number | null;
+  /** Set only for a demo visitor (AuthGuard): their random id. They can't save anything. */
+  visitorId?: string;
 }
 
 const columns = {
@@ -50,6 +52,15 @@ export class UsersRepository {
     if (!row) return undefined;
     const { sessionLive, ...user } = row;
     return { user, sessionLive };
+  }
+
+  async findByUsername(username: string): Promise<User | undefined> {
+    const [row] = await this.db
+      .select(columns)
+      .from(users)
+      .where(eq(users.username, username))
+      .limit(1);
+    return row;
   }
 
   async findById(id: string): Promise<User | undefined> {

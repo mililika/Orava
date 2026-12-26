@@ -1,5 +1,6 @@
 import { Body, Controller, Get, Logger, Post, Query, Res } from '@nestjs/common';
 import { ChatEvent, ChatRequest, OverviewQuery, type OverviewResponse } from '@orava/contracts';
+import { chartOf, type HealthReport } from '@orava/core';
 import type { Response } from 'express';
 
 import { CurrentUser } from '../auth/decorators.js';
@@ -7,8 +8,8 @@ import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import type { User } from '../db/users.repository.js';
 import { AiLimitsService } from './ai-limits.service.js';
 import { aiUnavailable } from './ai-unavailable.js';
-import { plainText } from './coach.js';
-import { GeminiService } from './gemini.service.js';
+import { chatSystem, splitReply } from './coach.js';
+import { GeminiService, type GeminiReply } from './gemini.service.js';
 import { MonthContextService } from './month-context.service.js';
 import { OverviewService } from './overview.service.js';
 
@@ -45,8 +46,17 @@ export class AiController {
   ): Promise<void> {
     if (!this.model.available) throw aiUnavailable();
     const ctx = await this.months.load(user, body.month);
-    this.limits.take(user, 'chat');
+    await this.limits.track(user, 'chat', () => this.reply(res, ctx.report(), body.messages));
+    // Only after the usage is saved: Cloud Run may pause the CPU once the response is over.
+    res.end();
+  }
 
+  /** Streams Gemini's reply into `res`, without ending it. Undefined when there's no whole reply. */
+  private async reply(
+    res: Response,
+    report: HealthReport,
+    messages: ChatRequest['messages'],
+  ): Promise<GeminiReply | undefined> {
     res.status(200);
     res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
     res.setHeader('Cache-Control', 'no-cache');
@@ -62,18 +72,19 @@ export class AiController {
 
     try {
       const reply = await this.model.stream(
-        ctx.system(),
-        body.messages,
-        (soFar) => send({ type: 'delta', text: plainText(soFar) }),
+        chatSystem(report),
+        messages,
+        (soFar) => send({ type: 'delta', text: splitReply(soFar).text }),
         { signal: abort.signal },
       );
-      send({ type: 'done', text: plainText(reply) });
+      const { text, chartId } = splitReply(reply.text);
+      send({ type: 'done', text, chart: chartOf(report, chartId) });
+      return reply;
     } catch (e) {
-      if (abort.signal.aborted) return;
+      if (abort.signal.aborted) return undefined;
       this.logger.error(e);
       send({ type: 'error', code: 'internal', message: 'Orava couldn’t answer just now.' });
-    } finally {
-      res.end();
+      return undefined;
     }
   }
 }

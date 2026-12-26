@@ -2,14 +2,19 @@
 // `ai_limit` (lib/api.ts reports it through lib/aiStatus.ts), from an overview or from Ask Orava.
 
 import { useEffect, useState } from 'react';
-import { Linking, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, Modal, Pressable, StyleSheet, View } from 'react-native';
+
+import { Text } from './Type';
 
 import { type AiLimitHit, onLimitReached } from '../lib/aiStatus';
 import { Mascot } from '../orava/Mascot';
 import { colors, radius } from '../theme';
 
-/** "5 min" until `at` (at least "1 min"). */
-const minutesUntil = (at: number) => `${Math.max(1, Math.ceil((at - Date.now()) / 60000))} min`;
+/** "5 min" or "3 h" until `at` (at least "1 min"). */
+const timeUntil = (at: number) => {
+  const minutes = Math.max(1, Math.ceil((at - Date.now()) / 60000));
+  return minutes <= 90 ? `${minutes} min` : `${Math.round(minutes / 60)} h`;
+};
 
 /**
  * Who to email about the limit, from EXPO_PUBLIC_CONTACT_EMAIL (so no personal address lives in
@@ -32,7 +37,7 @@ export function LimitModal() {
             {hit?.message}
           </Text>
           {hit ? (
-            <Text style={s.when}>Orava can answer again in {minutesUntil(hit.retryAt)}.</Text>
+            <Text style={s.when}>Orava can answer again in {timeUntil(hit.retryAt)}.</Text>
           ) : null}
           {CONTACT ? (
             <Text style={s.body}>

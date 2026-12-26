@@ -1,23 +1,23 @@
 // The parts of S-mobiili around every screen: top header and the bottom bar.
 
-import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+
+import { Text } from './Type';
 
 import { Mascot } from '../orava/Mascot';
 import { MOODS } from '../orava/moods';
 import type { Mood } from '@orava/core';
-import { colors } from '../theme';
+import { colors, type } from '../theme';
 import { Icon, type IconName } from './Icon';
 
 export function AppHeader({
   title,
   left,
-  right,
   orava,
 }: {
   title?: string;
-  left?: { icon: IconName; label: string; onPress: () => void };
-  right?: ReactNode;
+  /** `showLabel`: the label next to the icon, for a button whose icon alone doesn't say it. */
+  left?: { icon: IconName; label: string; onPress: () => void; showLabel?: boolean };
   /**
    * Small squirrel button that opens Money health from any screen. Its round border takes the
    * mood colour: green doing great, amber steady, orange heads up, red needs attention.
@@ -28,14 +28,23 @@ export function AppHeader({
     <View style={s.header}>
       <View style={s.side}>
         {left && (
-          <Pressable onPress={left.onPress} style={s.iconBtn} accessibilityLabel={left.label}>
-            <Icon name={left.icon} />
+          <Pressable
+            onPress={left.onPress}
+            style={({ pressed }) => [
+              s.iconBtn,
+              left.showLabel && s.labelBtn,
+              pressed && { opacity: 0.6 },
+            ]}
+            role="button"
+            accessibilityLabel={left.label}
+          >
+            <Icon name={left.icon} color={left.showLabel ? colors.green : colors.ink} />
+            {left.showLabel ? <Text style={s.labelText}>{left.label}</Text> : null}
           </Pressable>
         )}
       </View>
       {title ? <Text style={s.title}>{title}</Text> : <View style={{ flex: 1 }} />}
       <View style={[s.side, { alignItems: 'flex-end' }]}>
-        {right}
         {orava && (
           <Pressable
             onPress={orava.onPress}
@@ -94,7 +103,7 @@ export function BottomNav({ tab, onChange }: { tab: Tab; onChange: (t: Tab) => v
 
 const s = StyleSheet.create({
   header: {
-    height: 52,
+    height: 56,
     backgroundColor: '#fff',
     flexDirection: 'row',
     alignItems: 'center',
@@ -102,8 +111,8 @@ const s = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: '#eef2ee',
   },
-  side: { width: 88 },
-  title: { flex: 1, textAlign: 'center', fontSize: 16, fontWeight: '700', color: colors.ink },
+  side: { width: 112 },
+  title: { ...type.body, flex: 1, textAlign: 'center', fontWeight: '700', color: colors.ink },
   oravaBtn: { height: 44, paddingRight: 12, alignItems: 'flex-end', justifyContent: 'center' },
   avatar: {
     width: 40,
@@ -115,6 +124,8 @@ const s = StyleSheet.create({
     overflow: 'hidden',
   },
   iconBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  labelBtn: { width: 'auto', flexDirection: 'row', justifyContent: 'flex-start', paddingLeft: 4 },
+  labelText: { ...type.body, fontWeight: '600', color: colors.green },
   nav: {
     height: 66,
     backgroundColor: '#fff',
@@ -126,6 +137,6 @@ const s = StyleSheet.create({
   },
   navItem: { flex: 1, alignItems: 'center', gap: 3 },
   navOff: { opacity: 0.35 },
-  navLabel: { fontSize: 11, color: '#5d635f' },
+  navLabel: { fontSize: 13, color: '#5d635f' },
   navLabelOn: { color: colors.ink, fontWeight: '600' },
 });
