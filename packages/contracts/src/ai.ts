@@ -48,8 +48,9 @@ export const ChatRequest = z.object({
 export type ChatRequest = z.infer<typeof ChatRequest>;
 
 /**
- * `details` of a 429 `ai_limit` error (in the usual ApiErrorBody, next to a readable `message`). `limit` is the user's hourly limit, or null when the
- * server's daily cap across all users was hit.
+ * `details` of a 429 `ai_limit` error (in the usual ApiErrorBody, next to a readable `message`).
+ * `limit` is the user's hourly
+ * limit or the demo visitor's daily one, or null when a daily cap shared by everyone was hit.
  */
 export const AiLimitDetails = z.object({
   /** When the next request is allowed, ms since epoch. */

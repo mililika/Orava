@@ -5,7 +5,7 @@ import type { User } from '../db/users.repository.js';
 import { AiLimitsService } from './ai-limits.service.js';
 import { aiUnavailable } from './ai-unavailable.js';
 import { plainText } from './coach.js';
-import { GeminiService } from './gemini.service.js';
+import { GeminiService, type GeminiUsage } from './gemini.service.js';
 import { MonthContextService } from './month-context.service.js';
 import { OVERVIEW_SCHEMA, overviewPrompt } from './overview.js';
 
@@ -46,13 +46,21 @@ export class OverviewService {
     const pending = this.inflight.get(flightKey);
     if (pending) return pending;
 
-    this.limits.take(user, 'overview');
     const request = (async () => {
-      const raw = await this.model.ask(
-        ctx.system(),
-        [{ role: 'user', text: overviewPrompt(month, ctx.latest) }],
-        { schema: OVERVIEW_SCHEMA },
-      );
+      const requestId = await this.limits.take(user, 'overview');
+      let usage: GeminiUsage | undefined;
+      let raw: string;
+      try {
+        const answer = await this.model.ask(
+          ctx.system(),
+          [{ role: 'user', text: overviewPrompt(month, ctx.latest) }],
+          { schema: OVERVIEW_SCHEMA },
+        );
+        raw = answer.text;
+        usage = answer.usage;
+      } finally {
+        await this.limits.finish(requestId, usage);
+      }
       // A reply in the wrong shape is Gemini's fault, not the request's: a plain Error (500).
       const parsed = OverviewDto.safeParse(JSON.parse(raw));
       if (!parsed.success) throw new Error('Gemini’s overview reply has the wrong shape.');

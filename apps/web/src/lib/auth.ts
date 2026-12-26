@@ -1,8 +1,10 @@
 // Sign-in with Supabase Auth: the only place in the web app that uses the Supabase client, and
 // only for auth. Supabase checks the password and keeps the session (in localStorage, refreshed
 // automatically); our API gets the access token on every request (lib/api.ts) and checks it.
+// A demo visitor has no Supabase session: our API gives them a token of its own, kept here.
 // The publishable key is meant to be public: it can't read our tables (RLS on, API roles revoked).
 
+import type { DemoSessionResponse } from '@orava/contracts';
 import { createClient, isAuthError } from '@supabase/supabase-js';
 
 const URL = process.env.EXPO_PUBLIC_SUPABASE_URL;
@@ -22,6 +24,35 @@ function client() {
   return supabase;
 }
 
+const DEMO_SESSION = 'orava.demoSession';
+const DEMO_VISITOR = 'orava.demoVisitor';
+/** Undefined where there's no localStorage. */
+const storage = globalThis.localStorage as Storage | undefined;
+const signedOutHandlers = new Set<() => void>();
+
+/** The demo visitor's token, or undefined when there's none or it expired. */
+function demoToken(): string | undefined {
+  try {
+    const saved = JSON.parse(
+      storage?.getItem(DEMO_SESSION) ?? 'null',
+    ) as DemoSessionResponse | null;
+    return saved && saved.expiresAt > Date.now() ? saved.token : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Whether a demo profile is open: read-only, so changes stay in this browser. */
+export const isDemo = () => demoToken() !== undefined;
+
+/** This browser's demo visitor id, kept after signing out so the AI count carries over. */
+export const demoVisitorId = () => storage?.getItem(DEMO_VISITOR) ?? undefined;
+
+export function saveDemoSession(session: DemoSessionResponse): void {
+  storage?.setItem(DEMO_SESSION, JSON.stringify(session));
+  storage?.setItem(DEMO_VISITOR, session.visitorId);
+}
+
 /** Signs in with Supabase Auth. Throws an Error with a message safe to show. */
 export async function signIn(email: string, password: string): Promise<void> {
   const { error } = await client().auth.signInWithPassword({ email: email.trim(), password });
@@ -37,18 +68,27 @@ export async function signIn(email: string, password: string): Promise<void> {
 
 /** Ends the session in this browser. Never throws: the local session is cleared either way. */
 export async function signOut(): Promise<void> {
+  storage?.removeItem(DEMO_SESSION);
   await supabase?.auth.signOut({ scope: 'local' }).catch(() => undefined);
+  signedOutHandlers.forEach((handler) => handler());
 }
 
 /** The current access token (refreshed if needed), or undefined when signed out. */
 export async function accessToken(): Promise<string | undefined> {
-  return (await supabase?.auth.getSession())?.data.session?.access_token;
+  return demoToken() ?? (await supabase?.auth.getSession())?.data.session?.access_token;
 }
 
-/** Calls `handler` when the session ends (signed out here or in another tab, or refresh failed). */
+/**
+ * Calls `handler` when the session ends (signed out here or in another tab, or refresh failed).
+ * It can be called twice for one sign-out.
+ */
 export function onSignedOut(handler: () => void): () => void {
+  signedOutHandlers.add(handler);
   const sub = supabase?.auth.onAuthStateChange((event) => {
     if (event === 'SIGNED_OUT') handler();
   });
-  return () => sub?.data.subscription.unsubscribe();
+  return () => {
+    signedOutHandlers.delete(handler);
+    sub?.data.subscription.unsubscribe();
+  };
 }

@@ -8,7 +8,7 @@ import type { User } from '../db/users.repository.js';
 import { AiLimitsService } from './ai-limits.service.js';
 import { aiUnavailable } from './ai-unavailable.js';
 import { plainText } from './coach.js';
-import { GeminiService } from './gemini.service.js';
+import { GeminiService, type GeminiUsage } from './gemini.service.js';
 import { MonthContextService } from './month-context.service.js';
 import { OverviewService } from './overview.service.js';
 
@@ -45,7 +45,7 @@ export class AiController {
   ): Promise<void> {
     if (!this.model.available) throw aiUnavailable();
     const ctx = await this.months.load(user, body.month);
-    this.limits.take(user, 'chat');
+    const requestId = await this.limits.take(user, 'chat');
 
     res.status(200);
     res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
@@ -60,6 +60,7 @@ export class AiController {
     });
     const send = (event: ChatEvent) => res.write(`data: ${JSON.stringify(event)}\n\n`);
 
+    let usage: GeminiUsage | undefined;
     try {
       const reply = await this.model.stream(
         ctx.system(),
@@ -67,12 +68,15 @@ export class AiController {
         (soFar) => send({ type: 'delta', text: plainText(soFar) }),
         { signal: abort.signal },
       );
-      send({ type: 'done', text: plainText(reply) });
+      usage = reply.usage;
+      send({ type: 'done', text: plainText(reply.text) });
     } catch (e) {
       if (abort.signal.aborted) return;
       this.logger.error(e);
       send({ type: 'error', code: 'internal', message: 'Orava couldn’t answer just now.' });
     } finally {
+      // Before ending: Cloud Run may pause the CPU once the response is over.
+      await this.limits.finish(requestId, usage);
       res.end();
     }
   }
