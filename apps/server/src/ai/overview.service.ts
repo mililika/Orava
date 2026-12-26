@@ -1,5 +1,6 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { OverviewDto } from '@orava/contracts';
+import { OVERVIEW_MONTHS } from '@orava/core';
 
 import type { User } from '../db/users.repository.js';
 import { AiLimitsService } from './ai-limits.service.js';
@@ -34,6 +35,9 @@ export class OverviewService {
     // Without a model nothing is ever cached, so there's no point loading the month.
     if (!this.model.available) throw aiUnavailable();
     const ctx = await this.months.load(user, month);
+    if (!ctx.hasOverview) {
+      throw new NotFoundException(`Orava only sums up the newest ${OVERVIEW_MONTHS} months.`);
+    }
     const key = `${user.id}|${month}`;
     const hit = this.cache.get(key);
     if (hit?.signature === ctx.signature) {

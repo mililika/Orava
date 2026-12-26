@@ -6,7 +6,7 @@ import { z } from 'zod';
 
 import { Month } from './common';
 
-/** `GET /api/ai/overview?month=YYYY-MM`. */
+/** `GET /api/ai/overview?month=YYYY-MM`. Only the newest 3 months in the data; 404 for older ones. */
 export const OverviewQuery = z.object({ month: Month });
 export type OverviewQuery = z.infer<typeof OverviewQuery>;
 

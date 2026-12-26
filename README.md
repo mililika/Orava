@@ -197,7 +197,8 @@ transaction is added or removed, Gemini looks at the whole state again (score, t
 goes, the last 6 months of transactions, peers and Finnish benchmarks). The server builds that
 context from its own data and calls Gemini; the browser only sends a month and the chat messages,
 and never sees the key or the prompt. Overviews are cached on the server per month, so a month is
-only asked again when its transactions change. Ask Orava (the chat at the bottom of Money health)
+only asked again when its transactions change. Only the newest 3 months get one (`OVERVIEW_MONTHS`);
+older months show Orava's built-in sentence, so stepping back doesn't use AI requests. Ask Orava (the chat at the bottom of Money health)
 streams its answers from the same context. Each signed-in user gets 30 AI requests an hour by
 default (`users.ai_hourly_limit` overrides it). A demo visitor gets 15 a day
 (`AI_DEMO_VISITOR_LIMIT`), and all demo visitors together 150 a day (`AI_DEMO_DAILY_LIMIT`). Every

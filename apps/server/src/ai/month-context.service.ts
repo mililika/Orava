@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { monthRange, reportForMonth, signatureOf } from '@orava/core';
+import { hasOverview, monthRange, reportForMonth, signatureOf } from '@orava/core';
 
 import { TransactionsRepository } from '../db/transactions.repository.js';
 import type { User } from '../db/users.repository.js';
@@ -11,6 +11,8 @@ export interface MonthContext {
   signature: string;
   /** The newest month in the data, still going on. */
   latest: boolean;
+  /** One of the newest months, which are the only ones with an AI overview. */
+  hasOverview: boolean;
   /**
    * The system prompt: the coach persona plus the month's report. A function, so an overview
    * cache hit doesn't build the report.
@@ -32,6 +34,7 @@ export class MonthContextService {
     return {
       signature: signatureOf(txs, month),
       latest: month === last,
+      hasOverview: hasOverview(month, last),
       system: () => coachSystem(reportForMonth(txs, balance, month)),
     };
   }
