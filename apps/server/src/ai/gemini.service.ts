@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 
 import { AppConfig } from '../config/app-config.js';
+import type { AiUsage } from '../db/ai-requests.repository.js';
 import type { ChatMessage } from '@orava/contracts';
 
 export interface AskOptions {
@@ -12,6 +13,14 @@ export interface AskOptions {
 const ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/models';
 /** Gemini's answers that mean "too busy for this model right now": rate-limited or overloaded. */
 const BUSY = new Set([429, 503]);
+
+/** Longest answer, in tokens, thinking included. Far above what the prompts ask for. */
+const MAX_OUTPUT_TOKENS = 2048;
+
+export interface GeminiReply {
+  text: string;
+  usage: AiUsage;
+}
 
 type Part = { text?: string; thought?: boolean };
 interface Usage {
@@ -30,6 +39,12 @@ const textOf = (data: GeminiResponse | null) =>
     .filter((p) => !p.thought && p.text)
     .map((p) => p.text)
     .join('');
+
+const usageOf = (model: string, usage: Usage | undefined): AiUsage => ({
+  model,
+  inputTokens: usage?.promptTokenCount ?? null,
+  outputTokens: usage ? (usage.candidatesTokenCount ?? 0) + (usage.thoughtsTokenCount ?? 0) : null,
+});
 
 /**
  * Gemini over REST with the server's AI Studio key. Asks GEMINI_MODEL; when Gemini rate-limits it
@@ -58,14 +73,14 @@ export class GeminiService {
     system: string,
     turns: ChatMessage[],
     { schema, signal }: AskOptions = {},
-  ): Promise<string> {
+  ): Promise<GeminiReply> {
     const started = Date.now();
     const { res, model } = await this.post('generateContent', system, turns, schema, signal);
     const data = (await res.json().catch(() => null)) as GeminiResponse | null;
     this.logUsage('ask', model, data?.usageMetadata, started);
     const text = textOf(data).trim();
     if (!text) throw new Error('Gemini returned an empty answer.');
-    return text;
+    return { text, usage: usageOf(model, data?.usageMetadata) };
   }
 
   async stream(
@@ -73,7 +88,7 @@ export class GeminiService {
     turns: ChatMessage[],
     onText: (soFar: string) => void,
     { signal }: Pick<AskOptions, 'signal'> = {},
-  ): Promise<string> {
+  ): Promise<GeminiReply> {
     const started = Date.now();
     const { res, model } = await this.post(
       'streamGenerateContent?alt=sse',
@@ -120,7 +135,7 @@ export class GeminiService {
 
     text = text.trim();
     if (!text) throw new Error('Gemini returned an empty answer.');
-    return text;
+    return { text, usage: usageOf(model, usage) };
   }
 
   /**
@@ -146,6 +161,7 @@ export class GeminiService {
           contents: turns.map((t) => ({ role: t.role, parts: [{ text: t.text }] })),
           generationConfig: {
             temperature: 0.4,
+            maxOutputTokens: MAX_OUTPUT_TOKENS,
             ...(thinking ? { thinkingConfig: { thinkingLevel: this.thinking } } : {}),
             ...(schema ? { responseMimeType: 'application/json', responseSchema: schema } : {}),
           },

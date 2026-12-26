@@ -9,10 +9,12 @@ import type { Request } from 'express';
 
 import { UsersRepository } from '../db/users.repository.js';
 import { type AuthedRequest, IS_PUBLIC } from './decorators.js';
+import { DemoTokens } from './demo-tokens.js';
 import { TokenVerifier } from './token-verifier.js';
 
 /**
- * Global: every route needs `Authorization: Bearer <Supabase access token>` unless it's marked
+ * Global: every route needs `Authorization: Bearer <token>` (a Supabase access token, or our own
+ * demo token, see DemoTokens) unless it's marked
  * `@Public()`, so a new route is protected by default. Puts our user (linked through
  * `users.auth_user_id`) on the request for `@CurrentUser()`.
  *
@@ -27,6 +29,7 @@ export class AuthGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
     private readonly tokens: TokenVerifier,
+    private readonly demo: DemoTokens,
     private readonly users: UsersRepository,
   ) {}
 
@@ -39,6 +42,13 @@ export class AuthGuard implements CanActivate {
 
     const req = ctx.switchToHttp().getRequest<Request>();
     const [scheme, token] = req.get('authorization')?.split(' ') ?? [];
+    const visit = scheme === 'Bearer' && token ? await this.demo.verify(token) : undefined;
+    if (visit) {
+      const profile = await this.users.findByUsername(visit.username);
+      if (!profile) throw signInAgain();
+      (req as AuthedRequest).user = { ...profile, visitorId: visit.visitorId };
+      return true;
+    }
     const claims = scheme === 'Bearer' && token ? await this.tokens.verify(token) : undefined;
     if (!claims) throw signInAgain();
 
