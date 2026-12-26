@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
+    <title>%WEB_TITLE%</title>
+    <meta name="description" content="Orava reads your spending and tells you what to change." />
+    <meta name="theme-color" content="#00502f" />
+    <link rel="preload" href="/fonts/public-sans.woff2" as="font" type="font/woff2" crossorigin />
+    <style id="expo-reset">
+      /* Public Sans, one variable file; licence in /fonts/OFL.txt. Used by src/components/Type.tsx. */
+      @font-face {
+        font-family: 'Public Sans';
+        font-weight: 100 900;
+        font-style: normal;
+        font-display: swap;
+        src: url('/fonts/public-sans.woff2') format('woff2');
+      }
+      /* The react-native-web reset: full height, and no page scroll behind the app's own. */
+      html,
+      body {
+        height: 100%;
+      }
+      body {
+        overflow: hidden;
+      }
+      #root {
+        display: flex;
+        height: 100%;
+        flex: 1;
+      }
+      /* Keyboard focus, on top of whatever the component draws. */
+      :focus-visible {
+        outline: 3px solid #e07a2e;
+        outline-offset: 2px;
+      }
+      /* A field also shows its cursor, and orange around it would read as an error. */
+      input:focus-visible {
+        outline: 2px solid #006b3c;
+        border-radius: 8px;
+      }
+    </style>
+  </head>
+  <body>
+    <noscript>You need to enable JavaScript to run this app.</noscript>
+    <div id="root"></div>
+  </body>
+</html>

@@ -3,41 +3,49 @@
 // the open month. If the call fails, the question goes back in the input and `onError` shows a
 // toast. With no Gemini key on the server or the AI limit reached, the input is grayed out and a
 // warning sign says why (the limit also pops up LimitModal). Replies stream in as server-sent
-// events, and the bubble types them out.
+// events, and the bubble types them out. A reply can end with a chart of the user's data.
 // The panel never takes more than half the screen. Minimize hides it and keeps the conversation
 // (a slim bar brings it back); close ends it, so the next question starts a new chat.
 
-import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import {
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  useWindowDimensions,
-  View,
-} from 'react-native';
+  type ComponentRef,
+  type Ref,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from 'react';
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+
+import { Text, TextInput } from './Type';
 
 import { type ChatMessage, MAX_CHAT_MESSAGE_LENGTH, MAX_CHAT_MESSAGES } from '@orava/contracts';
 
+import type { Chart } from '@orava/core';
+
 import { type AiBlock, useAiBlocked } from '../lib/aiStatus';
 import { isExpectedAiError, streamChat } from '../lib/api';
-import { colors, radius } from '../theme';
+import { colors, radius, type } from '../theme';
+import { ChartView } from './Chart';
 import { Icon } from './Icon';
 
 interface Msg {
   from: 'me' | 'orava';
   text: string;
+  chart?: Chart | null;
 }
 
+/** Lets the screen ask a question, as if the user had typed it. */
+export interface OravaChatHandle {
+  ask: (question: string) => void;
+}
+
+/** Always offered, after the ones about the open month. */
 const SUGGESTIONS = [
-  'How much can I spend on presents?',
-  'What can I cut next month to save?',
-  'How is this month going?',
-  'What can I spend this week?',
-  'Why is my score like this?',
+  'How much can I spend this week?',
+  'What can I cut next month?',
+  'How do I compare to similar incomes?',
   'What’s coming up?',
-  'Is my money working?',
 ];
 
 const BLOCKED_LABEL: Record<AiBlock, string> = {
@@ -83,10 +91,15 @@ const toMessages = (msgs: Msg[]): ChatMessage[] => {
 };
 
 export function OravaChat({
+  ref,
   month,
+  questions = [],
   onError,
 }: {
+  ref?: Ref<OravaChatHandle>;
   month: string;
+  /** What to ask about this month, from the overview. */
+  questions?: string[];
   /** Shows a message to the user (the screen's toast). */
   onError: (message: string) => void;
 }) {
@@ -143,10 +156,10 @@ export function OravaChat({
     if (!q || busy || blocked) return;
     const history: Msg[] = [...msgs, { from: 'me', text: q }];
     const id = chatId.current;
-    const write = (reply: string, done = false) => {
+    const write = (reply: string, done = false, chart: Chart | null = null) => {
       if (id !== chatId.current) return; // the chat was closed meanwhile
       target.current = { text: reply, done };
-      setMsgs([...history, { from: 'orava', text: reply }]);
+      setMsgs([...history, { from: 'orava', text: reply, chart }]);
     };
     write('');
     setShown(0);
@@ -156,7 +169,7 @@ export function OravaChat({
     streaming.current = abort;
     try {
       const reply = await streamChat({ month, messages: toMessages(history) }, write, abort.signal);
-      write(reply, true);
+      write(reply.text, true, reply.chart);
     } catch (e) {
       if (abort.signal.aborted || id !== chatId.current) return;
       // No reply: drop the question and put it back in the input, so it can be sent again.
@@ -172,6 +185,8 @@ export function OravaChat({
       if (streaming.current === abort) streaming.current = null;
     }
   };
+
+  useImperativeHandle(ref, () => ({ ask: (question) => void send(question) }));
 
   return (
     <View style={s.dock}>
@@ -227,8 +242,16 @@ export function OravaChat({
                   <Text style={[s.text, s.typing]}>Orava is thinking…</Text>
                 </View>
               ) : (
-                <View key={i} style={[s.bubble, m.from === 'me' ? s.me : s.orava]}>
+                <View
+                  key={i}
+                  style={[s.bubble, m.from === 'me' ? s.me : s.orava, !!m.chart && s.wide]}
+                >
                   <Text style={[s.text, m.from === 'me' && { color: '#fff' }]}>{t}</Text>
+                  {m.chart && !writing ? (
+                    <View style={s.chart}>
+                      <ChartView chart={m.chart} />
+                    </View>
+                  ) : null}
                 </View>
               );
             })}
@@ -241,7 +264,7 @@ export function OravaChat({
           contentContainerStyle={s.chips}
           keyboardShouldPersistTaps="always"
         >
-          {SUGGESTIONS.map((q) => (
+          {[...new Set([...questions, ...SUGGESTIONS])].map((q) => (
             <Pressable
               key={q}
               onPress={() => send(q)}
@@ -313,25 +336,28 @@ const s = StyleSheet.create({
   bubble: { maxWidth: '85%', borderRadius: 14, paddingVertical: 8, paddingHorizontal: 12 },
   orava: { alignSelf: 'flex-start', backgroundColor: colors.mint },
   me: { alignSelf: 'flex-end', backgroundColor: colors.green },
-  text: { fontSize: 14, lineHeight: 19, color: colors.ink },
+  wide: { maxWidth: '100%', alignSelf: 'stretch' },
+  chart: { marginTop: 10, padding: 12, borderRadius: 10, backgroundColor: colors.card },
+  text: { ...type.body, color: colors.ink },
   typing: { color: colors.ink2, fontStyle: 'italic' },
   chips: { gap: 8 },
   chip: {
     borderRadius: radius.pill,
     borderWidth: 1.5,
     borderColor: colors.green,
-    paddingVertical: 5,
-    paddingHorizontal: 12,
+    minHeight: 36,
+    justifyContent: 'center',
+    paddingHorizontal: 14,
   },
-  chipText: { fontSize: 13, fontWeight: '600', color: colors.green },
+  chipText: { ...type.small, fontWeight: '600', color: colors.green },
   inputRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   inputWrap: { flex: 1 },
   input: {
-    height: 42,
+    height: 44,
     borderRadius: radius.pill,
     backgroundColor: colors.mint,
     paddingHorizontal: 16,
-    fontSize: 15,
+    fontSize: 16, // below 16 iOS zooms into the field
     color: colors.ink,
   },
   dimmed: { opacity: 0.5 },
@@ -360,9 +386,9 @@ const s = StyleSheet.create({
   },
   tipText: { color: '#fff', fontSize: 13, fontWeight: '600' },
   send: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: colors.green,
     alignItems: 'center',
     justifyContent: 'center',

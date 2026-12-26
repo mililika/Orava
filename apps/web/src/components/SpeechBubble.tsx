@@ -3,7 +3,9 @@
 // Optional action buttons appear when the typing is done.
 
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
+
+import { Text } from './Type';
 
 export const INK = '#1E2A23';
 const GREEN = '#1F6B47';

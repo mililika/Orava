@@ -1,71 +1,56 @@
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
+
+import type { HealthReport, Overview, Transaction } from '@orava/core';
 
 import { OravaCard } from '../components/OravaCard';
-import type { OverviewDto } from '@orava/contracts';
-import type { Mood, Transaction } from '@orava/core';
 import { TransactionList } from '../components/TransactionList';
+import { Text } from '../components/Type';
 import { SectionHead } from '../components/ui';
-import { colors, eur, radius } from '../theme';
+import { colors, eur, type } from '../theme';
 
 interface Props {
-  username: string;
   balance: number;
   txs: Transaction[];
-  orava: {
-    mood: Mood;
-    score: number | null;
-    message?: string;
-    thinking?: boolean;
-    insight?: OverviewDto | null;
-  };
+  report: HealthReport;
+  overview: Overview | null;
   onOpenHealth: () => void;
   onAdd: () => void;
   onDelete: (t: Transaction) => void;
 }
 
 export function HomeScreen({
-  username,
   balance,
   txs,
-  orava,
+  report,
+  overview,
   onOpenHealth,
   onAdd,
   onDelete,
 }: Props) {
   return (
-    <ScrollView style={{ flex: 1 }} contentContainerStyle={s.content}>
-      <View style={s.body}>
-        <SectionHead title="Balance" />
-        <View style={s.hero}>
-          <Text style={s.account}>Current account</Text>
-          <Text style={[s.balance, balance < 0 && { color: colors.neg }]}>{eur(balance)}</Text>
-          <Text style={s.available}>Available balance</Text>
-        </View>
-        <SectionHead title="Orava" />
-        <OravaCard {...orava} onOpen={onOpenHealth} />
-        <SectionHead title="Transactions" action={{ label: 'New transaction', onPress: onAdd }} />
-        <TransactionList txs={txs} onDelete={onDelete} />
-        <Text style={s.foot}>
-          Signed in as {username}. Data from the S-Bank Junction 2026 dataset.
-        </Text>
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={s.body}>
+      <View style={s.account}>
+        <Text style={s.label}>Current account balance</Text>
+        <Text style={[s.balance, balance < 0 && { color: colors.neg }]}>{eur(balance)}</Text>
       </View>
+      <OravaCard report={report} overview={overview} onOpen={onOpenHealth} />
+      <SectionHead title="Transactions" action={{ label: 'New transaction', onPress: onAdd }} />
+      <TransactionList txs={txs} onDelete={onDelete} />
+      <Text style={s.foot}>Data from the S-Bank Junction 2026 dataset.</Text>
     </ScrollView>
   );
 }
 
 const s = StyleSheet.create({
-  content: { flexGrow: 1, paddingBottom: 110 },
-  hero: {
-    backgroundColor: colors.card,
-    borderRadius: radius.card,
-    alignItems: 'center',
-    paddingTop: 16,
-    paddingBottom: 16,
-    paddingHorizontal: 14,
+  body: { flexGrow: 1, padding: 12, paddingBottom: 32, gap: 12 },
+  account: { paddingHorizontal: 4, paddingTop: 10, paddingBottom: 6 },
+  label: { ...type.body, color: colors.ink2 },
+  balance: {
+    fontSize: 42,
+    lineHeight: 50,
+    fontWeight: '700',
+    letterSpacing: -1.2,
+    color: colors.green,
   },
-  account: { fontSize: 14, fontWeight: '600', color: colors.ink2 },
-  balance: { fontSize: 38, fontWeight: '800', color: colors.green, marginTop: 2 },
-  available: { fontSize: 12, color: colors.faint },
-  body: { padding: 12, gap: 10 },
-  foot: { fontSize: 11.5, color: colors.faint, marginHorizontal: 4, lineHeight: 16 },
+  foot: { ...type.small, color: colors.faint, marginHorizontal: 4 },
 });

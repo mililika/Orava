@@ -249,7 +249,7 @@ export interface AheadVerdict {
 /** What the next 3 months mean for spending, in words. */
 export function aheadVerdict(a: Ahead): AheadVerdict {
   const last = a.months[a.months.length - 1]?.monthName ?? '';
-  const big = a.months.filter((m) => m.net < 0 && m.title).map((m) => m.title!);
+  const big = [...new Set(a.months.filter((m) => m.net < 0 && m.title).map((m) => m.title!))];
   const what = big.length ? list(big) : 'The coming months';
   const freeLine =
     round10(a.free) > 0
@@ -260,7 +260,7 @@ export function aheadVerdict(a: Ahead): AheadVerdict {
     const cut = -a.total / Math.max(1, a.months.length);
     return {
       tone: 'warn',
-      title: `Negative end balance of ${money(a.total)} by the end of ${last}`,
+      title: `About ${money(a.total)} short by the end of ${last}`,
       body: `${what} will cost more than you bring in. Spend about ${money(cut)} a month less on flexible spending, or it comes out of your savings.`,
     };
   }
@@ -273,10 +273,11 @@ export function aheadVerdict(a: Ahead): AheadVerdict {
       } ${freeLine}`,
     };
   }
-  if (a.short > 0) {
+  // A shortfall that rounds to nothing isn't worth planning for.
+  if (round10(a.fromBalance) > 0) {
     return {
       tone: 'ok',
-      title: `${list(big)} comes first: use ${money(a.fromBalance)} of your balance`,
+      title: `${what} ${big.length === 1 ? 'comes' : 'come'} first: use ${money(a.fromBalance)} of your balance`,
       body: `Put it back from the calmer months after. ${freeLine}`,
     };
   }
@@ -290,7 +291,7 @@ export function aheadVerdict(a: Ahead): AheadVerdict {
       income.length
         ? `${list(income)} helps, if it comes again like last year.`
         : big.length || a.months.some((m) => m.title)
-          ? 'The big months fit in what they leave.'
+          ? 'Your income covers the more expensive months too.'
           : 'Nothing big coming up.'
     } That's on top of your usual spending${a.usual.saving > 0 ? `, after your ${money(a.usual.saving)} monthly saving` : ''}.${
       a.hasHistory

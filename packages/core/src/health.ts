@@ -10,7 +10,6 @@
 
 import type { Transaction, OravaState } from './types';
 import { basketOf } from './baskets';
-import { categoryInfo } from './categories';
 import { growthOf, type Growth } from './growth';
 import { evaluateOrava } from './logic';
 import { averageByCategory, monthLabel, monthlyTotals, sum, type MonthTotals } from './months';
@@ -18,20 +17,6 @@ import { findRecurring, recurringKeyOf, type RecurringSummary } from './recurrin
 import { isSecondaryAccount, scoreOf, type Score } from './score';
 import { aheadOf, SAVINGS_GOAL, type Ahead } from './ahead';
 import { monthRange } from './history';
-
-/** Tag colour: good = green, neutral = gray, warn = orange, bad = red (a big problem). */
-export type Tone = 'good' | 'neutral' | 'warn' | 'bad';
-
-/** One small score card under Orava's verdict. */
-export interface Stat {
-  key: 'month' | 'watch' | 'kept' | 'stays' | 'idle';
-  label: string;
-  /** Big number, already formatted. */
-  value: string;
-  /** Small line under the value. */
-  sub: string;
-  tag: { text: string; tone: Tone };
-}
 
 /** Where income goes, monthly average of the score window, in buckets. */
 export interface SplitPart {
@@ -122,7 +107,7 @@ export interface ThisMonth {
   spent: number;
   /**
    * Income minus spending, minus regular payments still to come (and money moved to another
-   * bank). Money put into investments counts as left over, as in the Left over tile and score.
+   * bank). Money put into investments counts as left over, as in the score.
    */
   left: number;
   /** The part of `left` that went to investments. */
@@ -136,20 +121,21 @@ export interface HealthReport {
   income: number;
   spending: number;
   balance: number;
+  /** The month is over, so nothing is still to come in it. */
+  finished: boolean;
   /** True when this is not the customer's main bank (salary swept elsewhere, no rent here). */
   partial: boolean;
   orava: OravaState;
   /** Main-bank score, or the spending-account score when `partial`. */
   score: Score;
   growth: Growth;
-  stats: Stat[];
   safe: SafeToSpend;
   pace: Pace;
   thisMonth: ThisMonth;
   split: SplitPart[];
   recurring: RecurringSummary;
   ahead: Ahead;
-  /** Monthly totals, oldest first: input for the what-if simulator. */
+  /** Monthly totals, oldest first: input for the charts. */
   months: MonthTotals[];
   /** All transactions, newest first: input for the history view. */
   txs: Transaction[];
@@ -168,8 +154,6 @@ export function reportForMonth(txs: Transaction[], balance: number, month: strin
   return buildHealth(upTo, balance - after, { finished: true });
 }
 
-const money = (n: number) => `€${Math.round(Math.abs(n)).toLocaleString('en-GB')}`;
-
 /**
  * `finished`: the data is a month that is over, so nothing is "still to come" in it.
  */
@@ -182,7 +166,7 @@ export function buildHealth(
   const current = months[months.length - 1];
   const partial = isSecondaryAccount(months);
   const variant = partial ? 'pocket' : 'main';
-  const score = scoreOf(months, balance, {}, variant);
+  const score = scoreOf(months, balance, variant);
   const orava = evaluateOrava(score, balance);
   const growth = growthOf(score, variant);
   const recurring = findRecurring(txs);
@@ -191,109 +175,17 @@ export function buildHealth(
   const thisMonthSpend = current ? sum(Object.values(current.byCategory)) : 0;
 
   const pace = paceOf(txs, months);
-  const kept = score.pillars.find((p) => p.key === 'kept');
-  const within = score.pillars.find((x) => x.key === 'within');
-  const p = score.perMonth;
-  const stayShare = p.income > 0 ? (p.income - p.swept) / p.income : 0;
-  const signed = (n: number) => `${n < 0 ? '−' : '+'}${money(n)}`;
-
-  // This month: what can still go out each day from tomorrow (safe to spend ÷ days after today),
-  // the same number Ask Orava uses. A finished month: what went out per day against the limit.
-  const restDays = Math.max(1, safe.daysLeft - 1);
-  const perDayLeft = Math.max(0, safe.left) / restDays;
-  const monthStat: Stat = finished
-    ? {
-        key: 'month',
-        label: 'Spent per day',
-        value: money(pace.dailySoFar),
-        sub: `limit ${money(pace.dailyLimit)}/day`,
-        tag:
-          pace.dailySoFar <= pace.dailyLimit
-            ? { text: 'Good', tone: 'good' }
-            : pace.dailySoFar <= pace.dailyLimit * 1.1
-              ? { text: 'High', tone: 'warn' }
-              : { text: 'Over', tone: 'bad' },
-      }
-    : {
-        key: 'month',
-        label: 'Left per day',
-        value: money(perDayLeft),
-        sub:
-          safe.left < 0
-            ? `${money(safe.left)} over`
-            : `${money(safe.left)} for ${restDays} day${restDays === 1 ? '' : 's'}`,
-        tag:
-          safe.left < 0
-            ? { text: 'Over', tone: 'bad' }
-            : perDayLeft < pace.dailySoFar
-              ? { text: 'Tight', tone: 'warn' }
-              : { text: 'Good', tone: 'good' },
-      };
-  const watchStat: Stat = pace.watch
-    ? {
-        key: 'watch',
-        label: 'Overspending',
-        value: signed(pace.watch.over),
-        sub: categoryInfo(pace.watch.category).name,
-        tag: { text: 'Over', tone: 'warn' },
-      }
-    : {
-        key: 'watch',
-        label: 'Overspending',
-        value: 'None',
-        sub: 'all on pace',
-        tag: { text: 'Good', tone: 'good' },
-      };
-  const idleStat: Stat = {
-    key: 'idle',
-    label: 'Idle money',
-    value: money(growth.idle),
-    sub: 'unused 3 mo',
-    tag: growth.idle <= 0 ? { text: 'Good', tone: 'good' } : { text: 'Idle', tone: 'warn' },
-  };
-
-  const stats: Stat[] = partial
-    ? [
-        monthStat,
-        {
-          key: 'stays',
-          label: 'Stays here',
-          value: `${Math.round(stayShare * 100)}%`,
-          sub: 'of salary',
-          tag:
-            (within?.value ?? 0) < 0
-              ? { text: 'Over', tone: 'bad' }
-              : { text: 'Good', tone: 'good' },
-        },
-        idleStat,
-      ]
-    : [
-        monthStat,
-        {
-          key: 'kept',
-          label: 'Avg left over',
-          value: `${p.income - p.spending < 0 ? '−' : ''}${money(p.income - p.spending)}`,
-          sub: 'a month, last 3',
-          tag:
-            kept!.value < 0
-              ? { text: 'Over', tone: 'bad' }
-              : kept!.value >= 0.1
-                ? { text: 'Good', tone: 'good' }
-                : { text: 'Low', tone: 'warn' },
-        },
-        watchStat,
-      ];
 
   return {
     period: current ? monthLabel(current.month) : 'This month',
     income: current?.income ?? 0,
     spending: thisMonthSpend,
     balance,
+    finished,
     partial,
     orava,
     score,
     growth,
-    stats,
     safe,
     pace,
     thisMonth: thisMonthOf(
@@ -371,7 +263,7 @@ export function thisMonthOf(months: MonthTotals[], upcoming: Upcoming[] = []): T
   };
 }
 
-/** Months behind "usual" in the This month and Watch tiles. */
+/** Months behind the usual pace. */
 const USUAL_MONTHS = 6;
 /** Everyday baskets: housing and utilities come once a month, so they're left out of the pace. */
 const EVERYDAY = ['needs', 'surprises', 'slips'];

@@ -1,10 +1,12 @@
 // Month stepper at the top of Money health: ‹ September 2026 ›. The whole screen shows that
 // month; the newest month in the data is "now". Months from orava/history.ts.
 
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+
+import { Text } from './Type';
 
 import { monthName, stepMonth } from '@orava/core';
-import { colors, radius } from '../theme';
+import { colors, type } from '../theme';
 import { Icon } from './Icon';
 
 export function MonthStepper({
@@ -55,21 +57,7 @@ function Step({
 }
 
 const s = StyleSheet.create({
-  bar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: '#fff',
-    borderRadius: radius.card,
-    padding: 8,
-  },
-  step: {
-    width: 40,
-    height: 36,
-    borderRadius: radius.pill,
-    backgroundColor: colors.mint,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  label: { flex: 1, textAlign: 'center', fontSize: 16, fontWeight: '800', color: colors.ink },
+  bar: { flexDirection: 'row', alignItems: 'center', marginHorizontal: -8 },
+  step: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  label: { ...type.body, flex: 1, textAlign: 'center', fontWeight: '700', color: colors.ink },
 });

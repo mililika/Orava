@@ -30,23 +30,24 @@ export default function App() {
     return unsubscribe;
   }, []);
 
-  const screen =
-    account === undefined ? (
-      <View style={s.loading}>
-        <ActivityIndicator color={colors.green} size="large" />
-      </View>
-    ) : account === null ? (
-      <LoginScreen onLoggedIn={setAccount} />
-    ) : (
-      <MainScreen account={account} onLogout={signOut} />
-    );
-
   return (
     <SafeAreaProvider>
       <StatusBar style="dark" />
       <SafeAreaView style={s.outside} edges={['top', 'bottom']}>
-        {/* On a wide browser window, keep the app phone-sized in the middle. */}
-        <View style={s.phone}>{screen}</View>
+        {account === null ? (
+          <LoginScreen onLoggedIn={setAccount} />
+        ) : (
+          // On a wide browser window, keep the app phone-sized in the middle.
+          <View style={s.phone}>
+            {account ? (
+              <MainScreen account={account} onLogout={signOut} />
+            ) : (
+              <View style={s.loading}>
+                <ActivityIndicator color={colors.green} size="large" />
+              </View>
+            )}
+          </View>
+        )}
       </SafeAreaView>
     </SafeAreaProvider>
   );
@@ -56,6 +57,6 @@ const web = Platform.OS === 'web';
 
 const s = StyleSheet.create({
   outside: { flex: 1, backgroundColor: web ? colors.outside : '#fff', alignItems: 'center' },
-  phone: { flex: 1, width: '100%', maxWidth: web ? 420 : undefined, overflow: 'hidden' },
+  phone: { flex: 1, width: '100%', maxWidth: web ? 440 : undefined, overflow: 'hidden' },
   loading: { flex: 1, backgroundColor: colors.mint, justifyContent: 'center' },
 });

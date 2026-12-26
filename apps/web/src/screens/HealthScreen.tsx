@@ -1,73 +1,57 @@
-// Money health: Orava's verdict and score (with an ⓘ dropdown explaining it), three key numbers,
-// where money goes with a what-if, regular payments, surprises and plan ahead. Ask Orava is
-// pinned to the bottom.
-// Display only; every number comes from buildHealth() / reportForMonth() in @orava/core (health.ts).
+// Money health, Orava's own screen: the verdict on the month and its score, the one thing to do
+// next, where the money went, what stands out (with charts), regular payments and the next three
+// months. Ask Orava is pinned to the bottom.
+// Every number comes from buildHealth() / reportForMonth() in @orava/core; the words from
+// orava/overview.ts.
 
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
 
+import {
+  aheadVerdict,
+  comingMonths,
+  type HealthReport,
+  type Insight,
+  monthRange,
+  reportForMonth,
+} from '@orava/core';
+
 import { AppHeader } from '../components/AppChrome';
+import { ChartView } from '../components/Chart';
 import { MonthStepper } from '../components/History';
 import { Icon } from '../components/Icon';
-import { MonthSplit } from '../components/MonthSplit';
-import { OravaChat } from '../components/OravaChat';
-import { OravaInsight } from '../components/OravaInsight';
+import { OravaChat, type OravaChatHandle } from '../components/OravaChat';
 import { RecurringCard } from '../components/RecurringCard';
 import { ScoreInfo } from '../components/ScoreInfo';
-import { Card } from '../components/ui';
-import { WhatIf } from '../components/WhatIf';
-import {
-  type HealthReport,
-  monthRange,
-  type Mood,
-  reportForMonth,
-  type Stat,
-  type Tone,
-} from '@orava/core';
+import { SpendCard } from '../components/SpendCard';
+import { Text } from '../components/Type';
+import { Card, SectionHead } from '../components/ui';
+import { useAiBlocked } from '../lib/aiStatus';
 import { Mascot } from '../orava/Mascot';
 import { MOODS } from '../orava/moods';
 import { useOverview } from '../orava/overview';
-import { colors, radius } from '../theme';
-
-/**
- * Colour of the big number on the three key-number cards (white cards): green = good,
- * ink = neutral, orange = warning, red = big problem. Dark enough to read on white; the verdict
- * is also read out, so colour isn't the only signal.
- */
-const VALUE_COLOR: Record<Tone, string> = {
-  good: '#1f7a43',
-  neutral: colors.ink,
-  warn: '#b45f12',
-  bad: '#c0322b',
-};
-
-/** Score number colour per mood: the squirrel design colours, a touch darker where needed to read on white. */
-const SCORE_COLOR: Record<Mood, string> = {
-  happy: '#2E9B5F',
-  okay: '#B07818',
-  worried: '#C4561D',
-  alert: '#C8323A',
-};
+import { colors, eur, radius, type } from '../theme';
 
 export function HealthScreen({
   report: latest,
+  synced,
   onBack,
   onError,
 }: {
   report: HealthReport;
+  /** The server has exactly these transactions (see useOverview). */
+  synced: boolean;
   onBack: () => void;
   /** Shows a message to the user (MainScreen's toast). */
   onError: (message: string) => void;
 }) {
-  const [info, setInfo] = useState(false);
   const { first, last } = useMemo(() => monthRange(latest.txs), [latest]);
   const [month, setMonth] = useState(last);
   // The whole screen, score included, as it was at the end of the chosen month: the score looks
@@ -76,166 +60,210 @@ export function HealthScreen({
     () => (month >= last ? latest : reportForMonth(latest.txs, latest.balance, month)),
     [latest, month, last],
   );
-  const { orava, score } = report;
-  const { overview, loading, message } = useOverview(month, latest.txs, orava.message);
-  const mood = MOODS[orava.mood];
+  const { overview, byAi } = useOverview(month, latest.txs, report, synced);
+  const chat = useRef<OravaChatHandle>(null);
+  const canAsk = !useAiBlocked();
+  const mood = MOODS[report.orava.mood];
 
   return (
     <KeyboardAvoidingView style={s.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <AppHeader title="Money health" left={{ icon: 'back', label: 'Back', onPress: onBack }} />
-      <ScrollView contentContainerStyle={s.body} keyboardShouldPersistTaps="handled">
-        <MonthStepper month={month} first={first} last={last} onChange={setMonth} />
-
-        <Card>
-          <Text style={s.period}>{report.period}</Text>
-          <View style={s.hero}>
-            <Mascot mood={orava.mood} size={110} />
-            <View style={s.heroText}>
-              {report.partial ? <Text style={s.variant}>Spending account score</Text> : null}
-              <View style={s.scoreRow}>
-                <Text
-                  style={[s.score, { color: SCORE_COLOR[orava.mood] }]}
-                  accessibilityLabel={`Score ${score.score} out of 100, ${mood.name}`}
-                >
-                  {score.score}
-                </Text>
-                <Text style={s.scoreOf}>/ 100</Text>
-                <Pressable
-                  onPress={() => setInfo((v) => !v)}
-                  role="button"
-                  aria-expanded={info}
-                  accessibilityLabel={info ? 'Hide how the score works' : 'How the score works'}
-                  hitSlop={10}
-                  style={({ pressed }) => [
-                    s.infoBtn,
-                    info && s.infoOn,
-                    pressed && { opacity: 0.7 },
-                  ]}
-                >
-                  <Icon
-                    name="info"
-                    size={20}
-                    color={info ? '#fff' : colors.green}
-                    strokeWidth={2}
-                  />
-                </Pressable>
-              </View>
-              {message ? <Text style={s.message}>{message}</Text> : null}
-              {report.partial ? (
-                <Text style={s.note}>
-                  Salary moves to another bank, so this account is scored on spending.
-                </Text>
-              ) : null}
-            </View>
+      <ScrollView keyboardShouldPersistTaps="handled">
+        <View style={[s.hero, { backgroundColor: mood.bg }]}>
+          <MonthStepper month={month} first={first} last={last} onChange={setMonth} />
+          <View style={s.verdict}>
+            <Text role="heading" aria-level={1} style={s.headline}>
+              {overview?.headline ?? `Reading your ${report.thisMonth.name}…`}
+            </Text>
+            <Mascot mood={report.orava.mood} size={116} />
           </View>
-          {overview ? (
-            <View style={s.insight}>
-              <OravaInsight overview={overview} />
-            </View>
-          ) : loading ? (
-            <Text style={s.loading}>Orava is thinking…</Text>
-          ) : null}
-          {info ? <ScoreInfo score={score} /> : null}
-        </Card>
-
-        <View style={s.grid}>
-          {report.stats.map((x) => (
-            <StatCard key={x.key} stat={x} />
-          ))}
+          <Text style={s.detail}>
+            {overview?.detail ?? 'Orava is going through your transactions.'}
+          </Text>
+          <ScoreRow report={report} />
         </View>
 
-        <Section title={report.partial ? 'Where your salary goes' : 'Where money goes'} />
-        <MonthSplit m={report.thisMonth} past={month < last} />
-        {report.partial ? null : (
-          <WhatIf
-            months={report.months}
-            balance={report.balance}
-            regular={regularByCategory(report)}
-          />
-        )}
+        <View style={s.body}>
+          {overview ? (
+            <View style={s.action}>
+              <Text role="heading" aria-level={2} style={s.actionTitle}>
+                {overview.action.title}
+              </Text>
+              <Text style={s.actionText}>{overview.action.text}</Text>
+              {canAsk ? (
+                <Pressable
+                  onPress={() =>
+                    chat.current?.ask(`How do I do this: ${overview.action.title.toLowerCase()}?`)
+                  }
+                  role="button"
+                  style={({ pressed }) => [s.ask, pressed && { opacity: 0.8 }]}
+                >
+                  <Text style={s.askText}>Ask Orava how</Text>
+                </Pressable>
+              ) : null}
+            </View>
+          ) : null}
 
-        <RecurringCard r={report.recurring} />
+          <SectionHead title="Where your money went" />
+          <SpendCard key={month} report={report} />
+
+          {overview?.insights.length ? (
+            <>
+              <SectionHead title="What stands out" />
+              {overview.insights.map((i) => (
+                <InsightCard key={i.title} insight={i} />
+              ))}
+            </>
+          ) : null}
+
+          <SectionHead
+            title="Regular payments"
+            right={
+              report.recurring.items.length
+                ? `${eur(report.recurring.monthlyTotal, 0)} a month`
+                : undefined
+            }
+          />
+          <RecurringCard r={report.recurring} finished={report.finished} />
+
+          {report.ahead.ready && !report.finished ? <ComingUp report={report} /> : null}
+
+          {byAi ? (
+            <Text style={s.foot}>
+              Orava’s comments are written by AI and can be wrong. The totals and charts come
+              straight from your transactions.
+            </Text>
+          ) : null}
+        </View>
       </ScrollView>
-      <OravaChat month={month} onError={onError} />
+      <OravaChat ref={chat} month={month} questions={overview?.questions} onError={onError} />
     </KeyboardAvoidingView>
   );
 }
 
-/** Typical monthly amount of the regular payments, per category. */
-function regularByCategory(r: HealthReport) {
-  const by: Record<string, number> = {};
-  for (const i of r.recurring.items) by[i.category] = (by[i.category] ?? 0) + i.monthly;
-  return by;
-}
-
-function Section({ title }: { title: string }) {
-  return <Text style={s.section}>{title}</Text>;
-}
-
-function StatCard({ stat }: { stat: Stat }) {
+/** The score as a meter; opens how it's worked out. */
+function ScoreRow({ report }: { report: HealthReport }) {
+  const [open, setOpen] = useState(false);
+  const { score, orava, partial } = report;
+  const mood = MOODS[orava.mood];
   return (
-    <View
-      style={s.stat}
-      accessible
-      accessibilityLabel={`${stat.label}: ${stat.value} ${stat.sub}. ${stat.tag.text}`}
-    >
-      <Text style={s.statLabel} numberOfLines={1}>
-        {stat.label}
-      </Text>
-      <Text
-        style={[s.statValue, { color: VALUE_COLOR[stat.tag.tone] }]}
-        numberOfLines={1}
-        adjustsFontSizeToFit
+    <View style={s.score}>
+      <Pressable
+        onPress={() => setOpen((v) => !v)}
+        role="button"
+        aria-expanded={open}
+        accessibilityLabel={`${partial ? 'Spending account score' : 'Money health score'} ${score.score} out of 100, ${mood.name}. ${open ? 'Hide' : 'Show'} how it works`}
+        style={({ pressed }) => [s.scoreHead, pressed && { opacity: 0.7 }]}
       >
-        {stat.value}
-      </Text>
-      <Text style={s.statSub} numberOfLines={1}>
-        {stat.sub}
-      </Text>
+        <Text style={s.scoreText}>
+          {partial ? 'Spending score' : 'Money health score'}{' '}
+          <Text style={s.scoreValue}>{score.score} of 100</Text>
+        </Text>
+        <Icon name="info" size={20} color={colors.ink2} strokeWidth={2} />
+      </Pressable>
+      <View style={s.meter}>
+        <View style={[s.meterFill, { width: `${score.score}%`, backgroundColor: mood.color }]} />
+      </View>
+      {open ? (
+        <>
+          {partial ? (
+            <Text style={s.scoreNote}>
+              Your salary moves to another bank, so this account is scored on spending.
+            </Text>
+          ) : null}
+          <ScoreInfo score={score} />
+        </>
+      ) : null}
     </View>
+  );
+}
+
+function InsightCard({ insight }: { insight: Insight }) {
+  const good = insight.tone === 'good';
+  return (
+    <Card style={{ gap: 14 }}>
+      <View style={s.insight}>
+        <View accessibilityLabel={good ? 'Going well' : 'Worth watching'}>
+          <Icon
+            name={good ? 'check' : 'warning'}
+            size={22}
+            color={good ? colors.green : colors.warn}
+            strokeWidth={2}
+          />
+        </View>
+        <View style={s.insightWords}>
+          <Text role="heading" aria-level={3} style={s.insightTitle}>
+            {insight.title}
+          </Text>
+          <Text style={s.insightText}>{insight.text}</Text>
+        </View>
+      </View>
+      {insight.chart ? <ChartView chart={insight.chart} /> : null}
+    </Card>
+  );
+}
+
+function ComingUp({ report }: { report: HealthReport }) {
+  const verdict = aheadVerdict(report.ahead);
+  return (
+    <>
+      <SectionHead title="The next three months" />
+      <Card style={{ gap: 14 }}>
+        <View style={{ gap: 3 }}>
+          <Text role="heading" aria-level={3} style={s.insightTitle}>
+            {verdict.title}
+          </Text>
+          <Text style={s.insightText}>{verdict.body}</Text>
+        </View>
+        <ChartView chart={comingMonths(report)} />
+      </Card>
+    </>
   );
 }
 
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.mint },
-  body: { padding: 12, gap: 10, paddingBottom: 24 },
-  period: { fontSize: 13, fontWeight: '600', color: colors.ink2 },
-  variant: { fontSize: 12, fontWeight: '700', color: colors.green, letterSpacing: 0.3 },
-  hero: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 },
-  heroText: { flex: 1, gap: 6 },
-  scoreRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 },
-  score: { fontSize: 44, fontWeight: '800', color: colors.ink },
-  scoreOf: { fontSize: 15, color: colors.ink2, marginRight: 2, marginTop: 14 },
-  infoBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+  hero: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 18 },
+  verdict: { flexDirection: 'row', alignItems: 'center', gap: 4, marginRight: -8 },
+  headline: {
+    flex: 1,
+    fontSize: 29,
+    lineHeight: 33,
+    fontWeight: '700',
+    letterSpacing: -0.7,
+    color: colors.ink,
+  },
+  detail: { ...type.body, color: colors.ink, marginTop: 8 },
+  score: { marginTop: 14, gap: 6 },
+  scoreHead: {
+    minHeight: 32,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  scoreText: { ...type.body, color: colors.ink },
+  scoreValue: { fontWeight: '700' },
+  scoreNote: { ...type.small, color: colors.ink2, marginTop: 6 },
+  meter: { height: 8, borderRadius: 4, backgroundColor: 'rgba(20, 20, 20, 0.1)' },
+  meterFill: { height: 8, borderRadius: 4 },
+  body: { padding: 12, gap: 12, paddingBottom: 28 },
+  action: { backgroundColor: colors.forest, borderRadius: radius.card, padding: 18, gap: 6 },
+  actionTitle: { ...type.heading, color: '#fff' },
+  actionText: { ...type.body, color: colors.onForest },
+  ask: {
+    alignSelf: 'flex-start',
+    minHeight: 44,
+    marginTop: 8,
+    paddingHorizontal: 20,
+    borderRadius: radius.pill,
+    backgroundColor: '#fff',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.mint,
   },
-  infoOn: { backgroundColor: colors.green },
-  message: { fontSize: 15, lineHeight: 21, color: colors.ink },
-  note: { fontSize: 12.5, lineHeight: 17, color: colors.ink2 },
-  insight: { marginTop: 10 },
-  loading: { marginTop: 8, fontSize: 12.5, fontStyle: 'italic', color: colors.ink2 },
-  grid: { flexDirection: 'row', gap: 8 },
-  stat: {
-    flex: 1,
-    minWidth: 0,
-    backgroundColor: '#fff',
-    borderRadius: radius.card,
-    padding: 10,
-    gap: 2,
-  },
-  statLabel: { fontSize: 12.5, lineHeight: 16, color: colors.ink2 },
-  statValue: { fontSize: 20, lineHeight: 26, fontWeight: '800', color: colors.ink },
-  statSub: { fontSize: 12, lineHeight: 16, color: colors.faint },
-  section: {
-    fontSize: 19,
-    fontWeight: '700',
-    color: colors.green,
-    marginHorizontal: 4,
-    marginTop: 8,
-  },
+  askText: { ...type.body, fontWeight: '700', color: colors.forest },
+  insight: { flexDirection: 'row', gap: 12 },
+  insightWords: { flex: 1, gap: 3 },
+  insightTitle: { ...type.body, fontWeight: '700', color: colors.ink },
+  insightText: { ...type.body, color: colors.ink2 },
+  foot: { ...type.small, color: colors.faint, marginHorizontal: 4 },
 });

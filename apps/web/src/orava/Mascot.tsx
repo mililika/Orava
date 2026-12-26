@@ -6,7 +6,7 @@
 // Change `hop` (e.g. a counter) to make Orava hop once.
 
 import { useEffect, useState, type ReactNode } from 'react';
-import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Platform, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Ellipse, G, Path, Rect } from 'react-native-svg';
 
 import type { Mood } from '@orava/core';
@@ -101,22 +101,42 @@ const CFG: Record<
   },
 };
 
+/** Whether the user asked their device for less motion. */
+function useReducedMotion() {
+  const [reduced, setReduced] = useState(false);
+  useEffect(() => {
+    let live = true;
+    AccessibilityInfo.isReduceMotionEnabled().then((on) => live && setReduced(on));
+    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduced);
+    return () => {
+      live = false;
+      sub?.remove();
+    };
+  }, []);
+  return reduced;
+}
+
 export function Mascot({
   mood,
   size = 150,
   hop = 0,
   ground = true,
+  still = false,
 }: {
   mood: Mood;
   size?: number;
   hop?: number;
   /** Soft shadow under the feet. Turn off on a white background (it reads as grey). */
   ground?: boolean;
+  /** No idle motion. Always the case for people who asked for less motion. */
+  still?: boolean;
 }) {
   const w = size;
   const h = (size * VB_H) / VB_W;
   const k = size / VB_W;
   const cfg = CFG[mood];
+  const reduced = useReducedMotion();
+  const moves = !still && !reduced;
 
   // v: ping-pong 0↔1 driving the idle motion. loop: 0→1 repeating (ring, sweat).
   const [v] = useState(() => new Animated.Value(0));
@@ -129,6 +149,7 @@ export function Mascot({
     const { half, loopMs } = CFG[mood];
     v.setValue(0);
     loop.setValue(0);
+    if (!moves) return;
     const a = Animated.loop(
       Animated.sequence([
         Animated.timing(v, { toValue: 1, duration: half, easing: ease, useNativeDriver: native }),
@@ -149,10 +170,10 @@ export function Mascot({
       a.stop();
       b.stop();
     };
-  }, [mood, v, loop]);
+  }, [mood, moves, v, loop]);
 
   useEffect(() => {
-    if (mood === 'alert') return;
+    if (mood === 'alert' || !moves) return;
     let t: ReturnType<typeof setTimeout> | undefined;
     const id = setInterval(() => {
       setBlink(true);
@@ -161,8 +182,9 @@ export function Mascot({
     return () => {
       clearInterval(id);
       if (t) clearTimeout(t);
+      setBlink(false);
     };
-  }, [mood]);
+  }, [mood, moves]);
 
   useEffect(() => {
     if (!hop) return;

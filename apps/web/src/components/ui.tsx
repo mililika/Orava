@@ -1,9 +1,11 @@
 // Small building blocks shared by every card.
 
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 
-import { colors, radius } from '../theme';
+import { Text } from './Type';
+
+import { colors, radius, type } from '../theme';
 import { Icon } from './Icon';
 
 export function Card({
@@ -62,8 +64,10 @@ export function SectionHead({
 }) {
   return (
     <View style={s.secHead}>
-      <Text style={s.secTitle}>{title}</Text>
-      {right ? <Text style={s.secTitle}>{right}</Text> : null}
+      <Text role="heading" aria-level={2} style={s.secTitle}>
+        {title}
+      </Text>
+      {right ? <Text style={s.secRight}>{right}</Text> : null}
       {action ? (
         <Pressable
           onPress={action.onPress}
@@ -100,12 +104,13 @@ const s = StyleSheet.create({
     paddingTop: 6,
   },
   plus: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: colors.green,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  secTitle: { fontSize: 19, fontWeight: '700', color: colors.green },
+  secRight: { ...type.body, fontWeight: '700', color: colors.ink },
+  secTitle: { ...type.heading, color: colors.green },
 });
