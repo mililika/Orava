@@ -1,5 +1,6 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { OverviewDto } from '@orava/contracts';
+import { OVERVIEW_MONTHS } from '@orava/core';
 
 import type { User } from '../db/users.repository.js';
 import { AiLimitsService } from './ai-limits.service.js';
@@ -34,6 +35,9 @@ export class OverviewService {
     // Without a model nothing is ever cached, so there's no point loading the month.
     if (!this.model.available) throw aiUnavailable();
     const ctx = await this.months.load(user, month);
+    if (!ctx.hasOverview) {
+      throw new NotFoundException(`Orava only sums up the newest ${OVERVIEW_MONTHS} months.`);
+    }
     const key = `${user.id}|${month}`;
     const hit = this.cache.get(key);
     if (hit?.signature === ctx.signature) {
@@ -46,15 +50,14 @@ export class OverviewService {
     const pending = this.inflight.get(flightKey);
     if (pending) return pending;
 
-    this.limits.take(user, 'overview');
     const request = (async () => {
-      const raw = await this.model.ask(
-        ctx.system(),
-        [{ role: 'user', text: overviewPrompt(month, ctx.latest) }],
-        { schema: OVERVIEW_SCHEMA },
+      const { text } = await this.limits.track(user, 'overview', () =>
+        this.model.ask(ctx.system(), [{ role: 'user', text: overviewPrompt(month, ctx.latest) }], {
+          schema: OVERVIEW_SCHEMA,
+        }),
       );
       // A reply in the wrong shape is Gemini's fault, not the request's: a plain Error (500).
-      const parsed = OverviewDto.safeParse(JSON.parse(raw));
+      const parsed = OverviewDto.safeParse(JSON.parse(text));
       if (!parsed.success) throw new Error('Gemini’s overview reply has the wrong shape.');
       const reply = parsed.data;
       const overview = {

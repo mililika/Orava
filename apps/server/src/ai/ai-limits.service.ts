@@ -2,62 +2,95 @@ import { HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
 import type { AiLimitDetails } from '@orava/contracts';
 
 import { AppConfig } from '../config/app-config.js';
+import {
+  type AiRequestKind,
+  AiRequestsRepository,
+  type AiUsage,
+} from '../db/ai-requests.repository.js';
 import type { User } from '../db/users.repository.js';
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 
 /**
- * How many Gemini requests are allowed: per user per rolling hour (`users.ai_hourly_limit`, else
- * AI_HOURLY_LIMIT) and across all users per UTC day (AI_DAILY_LIMIT). Counted in this server's
- * memory, so each instance counts on its own and a restart starts again (see the private notes in todo/open-issues).
+ * How many Gemini requests are allowed, counted in the database (`ai_requests`):
+ * - a signed-in user: per rolling hour (`users.ai_hourly_limit`, else AI_HOURLY_LIMIT);
+ * - a demo visitor: per rolling 24 hours (AI_DEMO_VISITOR_LIMIT), whichever profiles they open;
+ * - all demo visitors together: per UTC day (AI_DEMO_DAILY_LIMIT), since a visitor can get a new
+ *   id by clearing the browser's storage;
+ * - everyone: per UTC day (AI_DAILY_LIMIT).
+ * A request counts even if Gemini then fails.
  */
 @Injectable()
 export class AiLimitsService {
   private readonly logger = new Logger(AiLimitsService.name);
-  /** Request times in the last hour, per user id. */
-  private readonly recent = new Map<string, number[]>();
-  private today = { day: 0, count: 0 };
-  private lastSweep = 0;
 
-  constructor(private readonly config: AppConfig) {}
+  constructor(
+    private readonly config: AppConfig,
+    private readonly requests: AiRequestsRepository,
+  ) {}
 
   /**
-   * Records one request for `user`, or throws 429 `ai_limit` if a limit is reached. Checks and
-   * records in one synchronous step, so two parallel requests can't both take the last slot.
+   * Runs one Gemini request: takes a slot (or throws 429 `ai_limit` without calling `ask`), then
+   * saves how it went. No reply, or a throw, is saved as an error.
    */
-  take(user: User, kind: 'overview' | 'chat'): void {
-    const now = Date.now();
-    this.sweep(now);
-    const limit = user.aiHourlyLimit ?? this.config.get('AI_HOURLY_LIMIT');
-    const times = (this.recent.get(user.id) ?? []).filter((t) => t > now - HOUR);
-    if (times.length >= limit) {
-      this.logger.warn({ userId: user.id, kind, limit }, 'AI hourly limit reached');
-      throw limitReached(
-        `This account can ask Orava ${limit === 1 ? 'once' : `${limit} times`} an hour.`,
-        (times[0] ?? now) + HOUR,
-        limit,
-      );
+  async track<T extends { usage: AiUsage } | undefined>(
+    user: User,
+    kind: AiRequestKind,
+    ask: () => Promise<T>,
+  ): Promise<T> {
+    const id = await this.take(user, kind);
+    let usage: AiUsage | undefined;
+    try {
+      const reply = await ask();
+      usage = reply?.usage;
+      return reply;
+    } finally {
+      await this.finish(id, usage);
     }
-
-    const day = Math.floor(now / DAY);
-    if (this.today.day !== day) this.today = { day, count: 0 };
-    if (this.today.count >= this.config.get('AI_DAILY_LIMIT')) {
-      this.logger.warn({ kind }, 'AI daily limit reached');
-      throw limitReached('Orava has answered all it can for today.', (day + 1) * DAY, null);
-    }
-
-    times.push(now);
-    this.recent.set(user.id, times);
-    this.today.count += 1;
   }
 
-  /** Once an hour, forgets users with no request in the last hour, so the map stays small. */
-  private sweep(now: number): void {
-    if (now - this.lastSweep < HOUR) return;
-    this.lastSweep = now;
-    for (const [id, times] of this.recent) {
-      if (!times.some((t) => t > now - HOUR)) this.recent.delete(id);
+  /** Records one request and returns its id for `finish`, or throws 429 `ai_limit`. */
+  private async take(user: User, kind: AiRequestKind): Promise<number> {
+    const demo = !!user.visitorId;
+    const caller = demo
+      ? this.config.get('AI_DEMO_VISITOR_LIMIT')
+      : (user.aiHourlyLimit ?? this.config.get('AI_HOURLY_LIMIT'));
+    const windowHours = demo ? 24 : 1;
+    const slot = await this.requests.take(user, kind, {
+      caller,
+      windowHours,
+      demoDaily: this.config.get('AI_DEMO_DAILY_LIMIT'),
+      daily: this.config.get('AI_DAILY_LIMIT'),
+    });
+    if ('id' in slot) return slot.id;
+
+    this.logger.warn({ userId: user.id, demo, kind, full: slot.full }, 'AI limit reached');
+    if (slot.full === 'caller') {
+      const times = caller === 1 ? 'once' : `${caller} times`;
+      throw limitReached(
+        demo
+          ? `A demo visitor can ask Orava ${times} a day.`
+          : `This account can ask Orava ${times} an hour.`,
+        slot.oldest + windowHours * HOUR,
+        caller,
+      );
+    }
+    throw limitReached(
+      slot.full === 'demo'
+        ? 'The demo has used up its AI answers for today.'
+        : 'Orava has answered all it can for today.',
+      (Math.floor(Date.now() / DAY) + 1) * DAY,
+      null,
+    );
+  }
+
+  /** Saves how a request went. Never throws: the user already has their answer. */
+  private async finish(id: number, usage?: AiUsage): Promise<void> {
+    try {
+      await this.requests.finish(id, usage);
+    } catch (err) {
+      this.logger.error({ err, id }, 'Could not save the AI usage');
     }
   }
 }

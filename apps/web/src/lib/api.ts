@@ -9,6 +9,8 @@ import {
   type ChatRequest,
   type CreateTransactionRequest,
   CreateTransactionResponse,
+  type DemoProfile,
+  DemoSessionResponse,
   type ErrorCode,
   type OverviewDto,
   OverviewResponse,
@@ -18,7 +20,7 @@ import type { Account } from '@orava/core';
 import { fetch } from 'expo/fetch';
 
 import { reportLimit, reportUnavailable } from './aiStatus';
-import { accessToken, signOut } from './auth';
+import { accessToken, demoVisitorId, saveDemoSession, signOut } from './auth';
 
 /** Any zod schema from @orava/contracts (zod itself isn't a dependency of the web app). */
 type Schema<T> = { parse(data: unknown): T };
@@ -39,7 +41,7 @@ export class ApiError extends Error {
     this.name = 'ApiError';
   }
 
-  /** For 429 `ai_limit`: when the user can ask again, and their hourly limit. */
+  /** For 429 `ai_limit`: when the user can ask again, and their limit. */
   get aiLimit(): AiLimitDetails | null {
     if (this.code !== 'ai_limit') return null;
     const parsed = AiLimitDetails.safeParse(this.details);
@@ -98,6 +100,12 @@ async function request<T>(
   const json: unknown = await res.json();
   // In development, a server/client mismatch fails loudly here instead of somewhere in the UI.
   return __DEV__ ? schema.parse(json) : (json as T);
+}
+
+/** Opens a demo profile in this browser; the calls after it are made as that profile. */
+export async function startDemo(profile: DemoProfile): Promise<void> {
+  const body = { profile, visitorId: demoVisitorId() };
+  await saveDemoSession(await request('POST', '/demo/session', DemoSessionResponse, body));
 }
 
 /** The signed-in user's balance and transactions, newest first. 401 when signed out. */

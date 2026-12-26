@@ -1,4 +1,12 @@
-import { Body, ConflictException, Controller, HttpCode, HttpStatus, Post } from '@nestjs/common';
+import {
+  Body,
+  ConflictException,
+  Controller,
+  ForbiddenException,
+  HttpCode,
+  HttpStatus,
+  Post,
+} from '@nestjs/common';
 import { CreateTransactionRequest, type CreateTransactionResponse } from '@orava/contracts';
 import { typeFor } from '@orava/core';
 
@@ -12,8 +20,8 @@ import { TodayService } from './today.service.js';
 const MAX_USER_TRANSACTIONS = 500;
 
 /**
- * Adding only. There's no delete: the demo logins are shared, so deleting is local to the browser
- * (apps/web MainScreen) and never reaches the database.
+ * Adding only, and not for demo visitors: their profiles are shared, so what they add or delete
+ * stays in the browser (apps/web MainScreen). There's no delete for anyone.
  */
 @Controller('transactions')
 export class TransactionsController {
@@ -29,6 +37,12 @@ export class TransactionsController {
     @CurrentUser() user: User,
     @Body(new ZodValidationPipe(CreateTransactionRequest)) body: CreateTransactionRequest,
   ): Promise<CreateTransactionResponse> {
+    if (user.visitorId) {
+      throw new ForbiddenException({
+        code: 'demo_read_only',
+        message: 'Demo profiles can’t be changed.',
+      });
+    }
     const tx = await this.transactions.addWithinLimit(
       user.id,
       {

@@ -8,6 +8,8 @@ export const ERROR_CODES = [
   'unauthorized',
   /** 401: a valid Supabase login with no Orava user linked to it (`users.auth_user_id`). */
   'account_not_linked',
+  /** 403: a demo visitor tried to save something. */
+  'demo_read_only',
   'not_found',
   'rate_limited',
   'ai_limit',

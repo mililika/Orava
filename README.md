@@ -16,7 +16,9 @@ This repo is a clickable prototype with three screens:
 
 Orava floats over Home: drag it anywhere (it snaps to the nearest side), tap it to open
 Money health. It greets you on sign-in and speaks up when a new transaction changes its mood.
-Everything is behind the sign-in screen: there is no built-in or generated data.
+The sign-in screen opens one of five demo profiles in one tap, or takes an email and password.
+Demo profiles are read-only: what a visitor adds or deletes stays in their browser. There is no
+built-in or generated data.
 
 ## Run it
 
@@ -46,8 +48,8 @@ Every command below runs from the repo root. Stop any of them with **Ctrl+C**.
 2. Start the API: `npm run dev:server`. It listens on http://localhost:8080; check it with
    `curl localhost:8080/api/health` (→ `{"ok":true}`, or 503 if the database can't be reached). It refuses to start if a var in `.env`
    is missing or invalid, and names it.
-3. In a second terminal, start the web app: `npm run web` (http://localhost:8081). Sign in as
-   the public `demo_solid@demo.de` login (its password is set by the owner in Supabase Auth). The web app calls the API at http://localhost:8080
+3. In a second terminal, start the web app: `npm run web` (http://localhost:8081). Pick a
+   demo profile (needs `DEMO_TOKEN_SECRET` in `apps/server/.env`, see `.env.example`). The web app calls the API at http://localhost:8080
    unless `EXPO_PUBLIC_API_URL` says otherwise.
 
 `npm run docker:server` builds the API's Docker image and runs it with the same `.env` on port 8080.
@@ -195,9 +197,12 @@ transaction is added or removed, Gemini looks at the whole state again (score, t
 goes, the last 6 months of transactions, peers and Finnish benchmarks). The server builds that
 context from its own data and calls Gemini; the browser only sends a month and the chat messages,
 and never sees the key or the prompt. Overviews are cached on the server per month, so a month is
-only asked again when its transactions change. Ask Orava (the chat at the bottom of Money health)
-streams its answers from the same context. Each user gets 30 AI requests an hour by default
-(`users.ai_hourly_limit` overrides it). The model is Gemini 3.8 Flash; when it's rate-limited
+only asked again when its transactions change. Only the newest 3 months get one (`OVERVIEW_MONTHS`);
+older months show Orava's built-in sentence, so stepping back doesn't use AI requests. Ask Orava (the chat at the bottom of Money health)
+streams its answers from the same context. Each signed-in user gets 30 AI requests an hour by
+default (`users.ai_hourly_limit` overrides it). A demo visitor gets 15 a day
+(`AI_DEMO_VISITOR_LIMIT`), and all demo visitors together 150 a day (`AI_DEMO_DAILY_LIMIT`). Every
+request is a row in `ai_requests`, with its model and token counts; the limits count those rows. The model is Gemini 3.8 Flash; when it's rate-limited
 or overloaded, the request goes to Gemini 3.5 Flash Lite instead. Set `GEMINI_API_KEY` in `apps/server/.env` (see
 `.env.example`); without it, Orava uses its built-in sentences and the chat input is grayed out with a
 "No Gemini connection" warning (the same as when the AI limit is reached).

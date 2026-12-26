@@ -1,6 +1,6 @@
 // Everything after sign-in: Home (with Orava's section), New transaction (the + in the transactions list) and Money health.
 // Holds the account's transactions. Adding shows right away, is saved through the API, and is
-// undone if the server says no. Deleting only hides the row in this browser until a reload: the
+// undone if the server says no; on a demo profile it's never sent. Deleting only hides the row in this browser until a reload: the
 // demo logins are shared, so one visitor must not be able to wipe the data for everyone. Orava's
 // card on Home is Gemini's read of the month (orava/overview.ts), asked again whenever the
 // transactions change.
@@ -15,6 +15,7 @@ import { AppHeader, BottomNav } from '../components/AppChrome';
 import { LimitModal } from '../components/LimitModal';
 import { useToast } from '../components/Toast';
 import { ApiError, createTransaction } from '../lib/api';
+import { isDemo } from '../lib/auth';
 import { useOverview } from '../orava/overview';
 import { colors, eur } from '../theme';
 import { AddTransactionScreen } from './AddTransactionScreen';
@@ -25,6 +26,8 @@ type Screen = 'home' | 'add' | 'health';
 
 /** Prefix of the ids of transactions shown before the server has saved them. */
 const TEMP_ID_PREFIX = 'temp:';
+/** Prefix of the ids of a demo visitor's transactions, which are never saved. */
+const LOCAL_ID_PREFIX = 'local:';
 let seq = 0;
 
 const isTemp = (t: Transaction) => t.id.startsWith(TEMP_ID_PREFIX);
@@ -69,15 +72,17 @@ export function MainScreen({ account, onLogout }: { account: Account; onLogout: 
   const today = account.txs[0]?.date ?? new Date().toISOString().slice(0, 10);
 
   const save = async (body: CreateTransactionRequest) => {
+    const demo = isDemo();
     const temp: Transaction = {
       ...body,
-      id: `${TEMP_ID_PREFIX}${++seq}`,
+      id: `${demo ? LOCAL_ID_PREFIX : TEMP_ID_PREFIX}${++seq}`,
       date: today,
       type: typeFor(body.category),
     };
     setTxs((prev) => [temp, ...prev]);
     setScreen('home');
-    show(`Added: ${label(body)}`);
+    show(`${demo ? 'Added until you reload' : 'Added'}: ${label(body)}`);
+    if (demo) return;
     try {
       const { tx } = await createTransaction(body);
       setTxs((prev) => prev.map((t) => (t.id === temp.id ? tx : t)).sort(newestFirst));

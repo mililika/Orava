@@ -21,6 +21,14 @@ export function stepMonth(month: string, delta: number): string {
   return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}`;
 }
 
+/** Orava's AI overview is only for the newest months, so stepping back doesn't use up the AI limit. */
+export const OVERVIEW_MONTHS = 3;
+
+/** Whether `month` gets an AI overview; `last` is the newest month in the data. */
+export function hasOverview(month: string, last: string): boolean {
+  return month <= last && month > stepMonth(last, -OVERVIEW_MONTHS);
+}
+
 /** e.g. "September 2026". */
 export function monthName(month: string): string {
   const [y, m] = month.split('-').map(Number);
